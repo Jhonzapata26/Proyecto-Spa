@@ -4,14 +4,15 @@
    luego las próximas, de la más cercana a la más lejana.
    ========================================================= */
 (() => {
-    const { formatoHora, partesFecha, yaPaso, nombreServicio, nombreProfesional, emitir, escuchar, el } = Utils;
+    const { formatoRango, partesFecha, yaPaso, nombreServicio, nombreProfesional, emitir, escuchar, el } = Utils;
 
     const lista = document.getElementById('appointments-list');
     const contador = document.getElementById('appointments-count');
 
     function tarjetaCita(reserva) {
         const { dia, mes, semana } = partesFecha(reserva.fecha);
-        const porCerrar = yaPaso(reserva.fecha, reserva.hora);
+        // "Por cerrar": ya terminó y nadie la marcó como atendida.
+        const porCerrar = yaPaso(reserva.fecha, reserva.horaFin);
 
         const item = el('li', 'appointment');
         const boton = el('button', 'appointment-body' + (porCerrar ? ' appointment-body--overdue' : ''));
@@ -32,7 +33,7 @@
             el('span', 'appointment-phone', `📞 ${reserva.telefono}`),
         );
 
-        boton.append(fecha, info, el('span', 'appointment-time', formatoHora(reserva.hora)));
+        boton.append(fecha, info, el('span', 'appointment-time', formatoRango(reserva.hora, reserva.horaFin)));
         item.append(boton);
         return item;
     }

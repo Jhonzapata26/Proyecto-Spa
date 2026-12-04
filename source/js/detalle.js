@@ -4,8 +4,8 @@
    ========================================================= */
 (() => {
     const {
-        fechaLocal, formatoHora, formatoFechaLarga, nombreServicio, nombreProfesional,
-        llenarHoras, confirmar, mostrarAviso, emitir, escuchar, el,
+        fechaLocal, formatoRango, formatoFechaLarga, nombreServicio, nombreProfesional,
+        selectorHoras, confirmar, mostrarAviso, emitir, escuchar, el,
     } = Utils;
 
     const ESTADOS = {
@@ -38,7 +38,10 @@
         profesional: document.getElementById('edit-manager'),
         fecha: document.getElementById('edit-date'),
         hora: document.getElementById('edit-time'),
+        horaFin: document.getElementById('edit-time-end'),
     };
+
+    const horas = selectorHoras(campos.hora, campos.horaFin);
 
     // Los selects de edición usan las mismas opciones que el formulario principal.
     campos.servicio.replaceChildren(...[...document.getElementById('service').options].map((o) => o.cloneNode(true)));
@@ -56,7 +59,7 @@
         const pendiente = cita.estado === 'agendada';
         const esFuturo = cita.fecha > fechaLocal();
 
-        subtitulo.textContent = `${formatoFechaLarga(cita.fecha)} · ${formatoHora(cita.hora)}`;
+        subtitulo.textContent = `${formatoFechaLarga(cita.fecha)} · ${formatoRango(cita.hora, cita.horaFin)}`;
         estado.textContent = ESTADOS[cita.estado] || cita.estado;
         estado.className = `status-badge status-badge--${cita.estado}`;
 
@@ -127,7 +130,7 @@
     }
 
     function descripcion() {
-        return `la cita de ${cita.cliente} del ${formatoFechaLarga(cita.fecha).toLowerCase()} a las ${formatoHora(cita.hora)}`;
+        return `la cita de ${cita.cliente} del ${formatoFechaLarga(cita.fecha).toLowerCase()} de ${formatoRango(cita.hora, cita.horaFin)}`;
     }
 
     /* ---------- Acciones ---------- */
@@ -169,11 +172,12 @@
 
     /* ---------- Edición ---------- */
 
-    async function actualizarHorasEdicion(deseada = campos.hora.value) {
-        await llenarHoras(campos.hora, {
+    async function actualizarHorasEdicion(inicio = campos.hora.value, fin = campos.horaFin.value) {
+        await horas.actualizar({
             fecha: campos.fecha.value,
             profesional: campos.profesional.value,
-            deseada,
+            inicio,
+            fin,
             excluirId: cita.id,
         });
     }
@@ -185,7 +189,7 @@
         campos.profesional.value = cita.profesional;
         campos.fecha.value = cita.fecha;
         campos.fecha.min = fechaLocal();
-        await actualizarHorasEdicion(cita.hora);
+        await actualizarHorasEdicion(cita.hora, cita.horaFin);
 
         titulo.textContent = 'Editar cita';
         vista.hidden = true;
@@ -208,6 +212,10 @@
             mostrarAviso('Elige una hora disponible.', 'error');
             return;
         }
+        if (campos.horaFin.disabled || !campos.horaFin.value) {
+            mostrarAviso('Elige la hora de finalización.', 'error');
+            return;
+        }
 
         // HU #06: avisar que los cambios reemplazan los datos existentes.
         const ok = await confirmar({
@@ -224,6 +232,7 @@
             profesional: campos.profesional.value,
             fecha: campos.fecha.value,
             hora: campos.hora.value,
+            horaFin: campos.horaFin.value,
         }), '✅ Cita actualizada', { cerrarAlTerminar: false });
     });
 

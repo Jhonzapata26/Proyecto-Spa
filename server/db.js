@@ -51,6 +51,13 @@ const MIGRACIONES = [
     CREATE INDEX reservas_por_fecha ON reservas (fecha);
     CREATE INDEX reservas_por_estado ON reservas (estado, fecha, hora);
     `,
+    // 2: hora de finalización. Las citas que ya existían quedan de 30 minutos (una franja).
+    `
+    ALTER TABLE reservas ADD COLUMN hora_fin TEXT;
+    UPDATE reservas SET hora_fin = printf('%02d:%02d',
+        (CAST(substr(hora, 1, 2) AS INTEGER) * 60 + CAST(substr(hora, 4, 2) AS INTEGER) + 30) / 60,
+        (CAST(substr(hora, 1, 2) AS INTEGER) * 60 + CAST(substr(hora, 4, 2) AS INTEGER) + 30) % 60);
+    `,
 ];
 
 function abrir(ruta = RUTA_BD) {

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="Serena">
+  <defs>
+    <!-- Estrella de 4 puntas con lados cóncavos -->
+    <clipPath id="sr-star">
+      <path d="M50 3 C53 36 60 46.5 92 50 C60 53.5 53 64 50 97 C47 64 40 53.5 8 50 C40 46.5 47 36 50 3Z"/>
+    </clipPath>
+    <!-- Caras iluminadas (bronce claro / dorado suave) -->
+    <linearGradient id="sr-light" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E9CFA3"/>
+      <stop offset="1" stop-color="#C49A6C"/>
+    </linearGradient>
+    <!-- Caras en sombra (marrón café, como el botón "Agendar cita") -->
+    <linearGradient id="sr-dark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A8835A"/>
+      <stop offset="1" stop-color="#7A5A3C"/>
+    </linearGradient>
+    <!-- Brillo central -->
+    <radialGradient id="sr-glow" cx="50" cy="50" r="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF8EC" stop-opacity="1"/>
+      <stop offset="0.35" stop-color="#F6E2C2" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#F6E2C2" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <g clip-path="url(#sr-star)">
+    <!-- 8 facetas: crestas en los ejes, valles en las diagonales -->
+    <polygon points="50,50 50,0 0,0"     fill="url(#sr-light)"/>
+    <polygon points="50,50 50,0 100,0"   fill="url(#sr-dark)"/>
+    <polygon points="50,50 100,0 100,50" fill="url(#sr-light)"/>
+    <polygon points="50,50 100,50 100,100" fill="url(#sr-dark)"/>
+    <polygon points="50,50 100,100 50,100" fill="url(#sr-light)"/>
+    <polygon points="50,50 50,100 0,100" fill="url(#sr-dark)"/>
+    <polygon points="50,50 0,100 0,50"   fill="url(#sr-light)"/>
+    <polygon points="50,50 0,50 0,0"     fill="url(#sr-dark)"/>
+    <!-- Líneas de cresta muy sutiles -->
+    <path d="M50 3 V97 M8 50 H92" stroke="#FFF3DF" stroke-opacity="0.55" stroke-width="0.8"/>
+    <circle cx="50" cy="50" r="22" fill="url(#sr-glow)"/>
+  </g>
+</svg>

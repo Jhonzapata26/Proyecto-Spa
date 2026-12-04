@@ -5,9 +5,24 @@
    ========================================================= */
 const path = require('node:path');
 
+// Duración de cada franja del horario, en minutos.
+const MINUTOS_FRANJA = 30;
+
+/** Franjas cada `minutos` desde `inicio` hasta `fin` (incluido), como "HH:MM". */
+function franjas(inicio, fin, minutos = MINUTOS_FRANJA) {
+    const aMin = (hora) => { const [h, m] = hora.split(':').map(Number); return h * 60 + m; };
+    const lista = [];
+    for (let t = aMin(inicio); t <= aMin(fin); t += minutos) {
+        lista.push(`${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`);
+    }
+    return lista;
+}
+
 module.exports = {
-    // Franjas de atención: 9 AM a 6 PM, sin las 12 (almuerzo).
-    HORAS: ['09:00', '10:00', '11:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00'],
+    MINUTOS_FRANJA,
+    // Horas de inicio posibles, cada media hora: 9:00 AM a 6:00 PM, sin 12:00 ni 12:30 (almuerzo).
+    // Una cita termina al final de una franja (máximo 6:30 PM) y no puede cruzar el almuerzo.
+    HORAS: [...franjas('09:00', '11:30'), ...franjas('13:00', '18:00')],
 
     SERVICIOS: [
         { valor: 'manicure', nombre: 'Manicure' },

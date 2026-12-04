@@ -29,6 +29,27 @@ const Utils = (() => {
         return `${h % 12 || 12}:${String(min).padStart(2, '0')} ${sufijo}`;
     }
 
+    // "09:00", "10:30" -> "9:00 – 10:30 AM";  "11:30", "13:00" -> "11:30 AM – 1:00 PM"
+    function formatoRango(inicio, fin) {
+        const a = formatoHora(inicio);
+        const b = formatoHora(fin);
+        if (a.slice(-2) === b.slice(-2)) return `${a.slice(0, -3)} – ${b}`;
+        return `${a} – ${b}`;
+    }
+
+    const aMinutos = (hora) => { const [h, m] = hora.split(':').map(Number); return h * 60 + m; };
+    const sumarMinutos = (hora, minutos) => {
+        const t = aMinutos(hora) + minutos;
+        return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+    };
+
+    // 90 -> "1 h 30 min"
+    function formatoDuracion(minutos) {
+        const h = Math.floor(minutos / 60);
+        const m = minutos % 60;
+        return [h ? `${h} h` : '', m ? `${m} min` : ''].filter(Boolean).join(' ');
+    }
+
     // "2026-11-23" -> "Lunes 23 de noviembre de 2026"
     function formatoFechaLarga(fecha) {
         const texto = aDate(fecha).toLocaleDateString('es-CO', {
@@ -100,37 +121,93 @@ const Utils = (() => {
         return op;
     }
 
+    const { HORAS, MINUTOS_FRANJA } = window.SERENA_CONFIG;
+
     /**
-     * Llena un <select> con las franjas del día: las ocupadas y las pasadas quedan deshabilitadas.
-     * `deseada` se selecciona si está libre; `excluirId` ignora esa cita (al editarla).
+     * Horas en que puede terminar una cita que empieza a `inicio`: el final de esa franja
+     * y de las siguientes mientras sean seguidas (no cruza el almuerzo ni el cierre).
+     * Es la misma regla que valida el servidor (server/reservas.js).
      */
-    async function llenarHoras(select, { fecha, profesional, deseada = '', excluirId = null }) {
-        if (!fecha || !profesional) {
-            select.replaceChildren(opcion('', 'Elige fecha y profesional'));
-            select.disabled = true;
-            return;
+    function finesPosibles(inicio) {
+        const i = HORAS.indexOf(inicio);
+        if (i < 0) return [];
+        const fines = [];
+        for (let j = i; j < HORAS.length; j++) {
+            if (j > i && aMinutos(HORAS[j]) !== aMinutos(HORAS[j - 1]) + MINUTOS_FRANJA) break;
+            fines.push(sumarMinutos(HORAS[j], MINUTOS_FRANJA));
         }
+        return fines;
+    }
 
-        const ocupadas = await ReservasAPI.horasOcupadas(fecha, profesional, excluirId);
-        const opciones = [opcion('', 'Seleccionar hora')];
-        let libres = 0;
+    /** ¿Alguna cita de `ocupadas` ({ hora, horaFin }) se cruza con [inicio, fin)? */
+    const seCruza = (ocupadas, inicio, fin) => ocupadas.some((o) => o.hora < fin && o.horaFin > inicio);
 
-        for (const hora of ReservasAPI.HORAS) {
-            if (ocupadas.includes(hora)) {
-                opciones.push(opcion(hora, `${formatoHora(hora)} — ocupada`, true));
-            } else if (yaPaso(fecha, hora)) {
-                opciones.push(opcion(hora, `${formatoHora(hora)} — ya pasó`, true));
-            } else {
-                opciones.push(opcion(hora, formatoHora(hora)));
-                libres++;
+    /**
+     * Maneja la pareja de <select> "hora de inicio" y "hora de finalización".
+     * El inicio muestra las franjas del día (ocupadas y pasadas deshabilitadas);
+     * el fin solo ofrece horas que no se cruzan con otra cita de la profesional.
+     */
+    function selectorHoras(selectInicio, selectFin) {
+        let ocupadas = [];
+        let consulta = 0; // descarta respuestas viejas si se pide de nuevo antes de que llegue
+
+        function pintarFin(deseada = '') {
+            const inicio = selectInicio.value;
+            if (!inicio || selectInicio.disabled) {
+                selectFin.replaceChildren(opcion('', 'Elige la hora de inicio'));
+                selectFin.disabled = true;
+                return;
             }
+            const opciones = [opcion('', 'Seleccionar hora final')];
+            for (const fin of finesPosibles(inicio)) {
+                if (seCruza(ocupadas, inicio, fin)) break; // más allá se cruza con otra cita
+                const duracion = formatoDuracion(aMinutos(fin) - aMinutos(inicio));
+                opciones.push(opcion(fin, `${formatoHora(fin)} (${duracion})`));
+            }
+            selectFin.replaceChildren(...opciones);
+            selectFin.disabled = false;
+            selectFin.value = opciones.some((op) => op.value === deseada) ? deseada : '';
         }
 
-        if (libres === 0) opciones[0].textContent = 'Sin horas disponibles';
+        /** Vuelve a consultar las horas ocupadas y llena ambos selects, conservando lo elegido si sigue libre. */
+        async function actualizar({ fecha, profesional, inicio = '', fin = '', excluirId = null }) {
+            const esta = ++consulta;
+            if (!fecha || !profesional) {
+                ocupadas = [];
+                selectInicio.replaceChildren(opcion('', 'Elige fecha y profesional'));
+                selectInicio.disabled = true;
+                pintarFin();
+                return;
+            }
 
-        select.replaceChildren(...opciones);
-        select.disabled = libres === 0;
-        select.value = opciones.some((op) => op.value === deseada && !op.disabled) ? deseada : '';
+            const respuesta = await ReservasAPI.horasOcupadas(fecha, profesional, excluirId);
+            if (esta !== consulta) return;
+            ocupadas = respuesta;
+
+            const opciones = [opcion('', 'Seleccionar hora')];
+            let libres = 0;
+            for (const hora of HORAS) {
+                if (seCruza(ocupadas, hora, sumarMinutos(hora, MINUTOS_FRANJA))) {
+                    opciones.push(opcion(hora, `${formatoHora(hora)} — ocupada`, true));
+                } else if (yaPaso(fecha, hora)) {
+                    opciones.push(opcion(hora, `${formatoHora(hora)} — ya pasó`, true));
+                } else {
+                    opciones.push(opcion(hora, formatoHora(hora)));
+                    libres++;
+                }
+            }
+            if (libres === 0) opciones[0].textContent = 'Sin horas disponibles';
+
+            selectInicio.replaceChildren(...opciones);
+            selectInicio.disabled = libres === 0;
+            selectInicio.value = opciones.some((op) => op.value === inicio && !op.disabled) ? inicio : '';
+            pintarFin(fin);
+        }
+
+        // Al cambiar el inicio se conserva el fin si sigue siendo válido.
+        selectInicio.addEventListener('change', () => pintarFin(selectFin.value));
+
+        return { actualizar };
     }
 
     /* ---------- Confirmación (segunda confirmación antes de acciones delicadas) ---------- */
@@ -189,10 +266,10 @@ const Utils = (() => {
     }
 
     return {
-        fechaLocal, sumarDias, formatoHora, formatoFechaLarga, partesFecha, yaPaso,
-        profesionales,
+        fechaLocal, sumarDias, formatoHora, formatoRango, formatoFechaLarga, partesFecha, yaPaso,
+        sumarMinutos, profesionales,
         nombreServicio: (valor) => nombre(servicios, valor),
         nombreProfesional: (valor) => nombre(profesionales, valor),
-        llenarHoras, confirmar, mostrarAviso, emitir, escuchar, el,
+        selectorHoras, confirmar, mostrarAviso, emitir, escuchar, el,
     };
 })();

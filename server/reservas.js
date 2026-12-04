@@ -3,7 +3,7 @@
    el navegador valida para ayudar, pero aquí se decide).
    ========================================================= */
 const crypto = require('node:crypto');
-const { HORAS, SERVICIOS, PROFESIONALES } = require('./config');
+const { HORAS, MINUTOS_FRANJA, SERVICIOS, PROFESIONALES } = require('./config');
 const { ErrorApp } = require('./errores');
 const { transaccion } = require('./db');
 
@@ -32,9 +32,28 @@ function yaPaso(fecha, hora) {
     return fecha + hora <= fechaLocal() + horaLocal();
 }
 
+const aMinutos = (hora) => { const [h, m] = hora.split(':').map(Number); return h * 60 + m; };
+const aHora = (minutos) => `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
+const sumarMinutos = (hora, minutos) => aHora(aMinutos(hora) + minutos);
+
+/**
+ * Horas en que puede terminar una cita que empieza a `inicio`: el final de esa franja
+ * y de las siguientes mientras sean seguidas (no cruza el almuerzo ni el cierre).
+ */
+function finesPosibles(inicio) {
+    const i = HORAS.indexOf(inicio);
+    if (i < 0) return [];
+    const fines = [];
+    for (let j = i; j < HORAS.length; j++) {
+        if (j > i && aMinutos(HORAS[j]) !== aMinutos(HORAS[j - 1]) + MINUTOS_FRANJA) break;
+        fines.push(sumarMinutos(HORAS[j], MINUTOS_FRANJA));
+    }
+    return fines;
+}
+
 const invalido = (mensaje) => new ErrorApp(400, 'DATOS_INVALIDOS', mensaje);
 const noExiste = () => new ErrorApp(404, 'NO_EXISTE', 'La cita ya no existe. Pudo haber sido borrada.');
-const horaOcupada = () => new ErrorApp(409, 'HORA_OCUPADA', 'Esa hora ya está reservada para esta profesional.');
+const horaOcupada = () => new ErrorApp(409, 'HORA_OCUPADA', 'Ese horario se cruza con otra cita de esta profesional.');
 
 /** Fila de la base de datos -> objeto que usa el navegador. */
 function aReserva(fila) {
@@ -47,6 +66,7 @@ function aReserva(fila) {
         profesional: fila.profesional,
         fecha: fila.fecha,
         hora: fila.hora,
+        horaFin: fila.hora_fin,
         estado: fila.estado,
         creadaEn: fila.creada_en,
         modificadaEn: fila.modificada_en,
@@ -64,6 +84,7 @@ function validar(datos) {
         profesional: String(datos.profesional ?? ''),
         fecha: String(datos.fecha ?? ''),
         hora: String(datos.hora ?? ''),
+        horaFin: String(datos.horaFin ?? ''),
     };
 
     if (reserva.cliente.length < 3 || reserva.cliente.length > 60) {
@@ -74,6 +95,9 @@ function validar(datos) {
     if (!PROFESIONALES.some((p) => p.valor === reserva.profesional)) throw invalido('La profesional no existe.');
     if (!esFechaValida(reserva.fecha)) throw invalido('La fecha no es válida.');
     if (!HORAS.includes(reserva.hora)) throw invalido('La hora elegida no está dentro del horario de atención.');
+    if (!finesPosibles(reserva.hora).includes(reserva.horaFin)) {
+        throw invalido('La hora de finalización debe ser después del inicio, sin cruzar el almuerzo ni la hora de cierre.');
+    }
     return reserva;
 }
 
@@ -89,17 +113,20 @@ function crearServicioReservas(db) {
         pendientes: db.prepare(`
             SELECT * FROM reservas WHERE estado = 'agendada' ORDER BY fecha, hora`),
         ocupadas: db.prepare(`
-            SELECT hora FROM reservas
-            WHERE fecha = ? AND profesional = ? AND estado <> 'cancelada' AND id <> ?`),
+            SELECT hora, hora_fin FROM reservas
+            WHERE fecha = ? AND profesional = ? AND estado <> 'cancelada' AND id <> ?
+            ORDER BY hora`),
+        // Dos citas se cruzan si una empieza antes de que la otra termine ("HH:MM" se compara como texto).
         choque: db.prepare(`
             SELECT 1 FROM reservas
-            WHERE fecha = ? AND hora = ? AND profesional = ? AND estado <> 'cancelada' AND id <> ?`),
+            WHERE fecha = :fecha AND profesional = :profesional AND estado <> 'cancelada' AND id <> :excluir
+              AND hora < :horaFin AND hora_fin > :hora`),
         insertar: db.prepare(`
-            INSERT INTO reservas (id, cliente, telefono, servicio, profesional, fecha, hora, estado, creada_en, creada_por)
-            VALUES (:id, :cliente, :telefono, :servicio, :profesional, :fecha, :hora, 'agendada', :creada_en, :creada_por)`),
+            INSERT INTO reservas (id, cliente, telefono, servicio, profesional, fecha, hora, hora_fin, estado, creada_en, creada_por)
+            VALUES (:id, :cliente, :telefono, :servicio, :profesional, :fecha, :hora, :horaFin, 'agendada', :creada_en, :creada_por)`),
         actualizar: db.prepare(`
             UPDATE reservas SET cliente = :cliente, telefono = :telefono, servicio = :servicio,
-                profesional = :profesional, fecha = :fecha, hora = :hora, modificada_en = :ahora
+                profesional = :profesional, fecha = :fecha, hora = :hora, hora_fin = :horaFin, modificada_en = :ahora
             WHERE id = :id`),
         cancelar: db.prepare(`UPDATE reservas SET estado = 'cancelada', cancelada_en = ? WHERE id = ?`),
         atender: db.prepare(`UPDATE reservas SET estado = 'atendida', atendida_en = ? WHERE id = ?`),
@@ -122,8 +149,8 @@ function crearServicioReservas(db) {
         return reserva;
     }
 
-    function verificarHoraLibre({ fecha, hora, profesional }, excluirId = '') {
-        if (consultas.choque.get(fecha, hora, profesional, excluirId)) throw horaOcupada();
+    function verificarHoraLibre({ fecha, hora, horaFin, profesional }, excluirId = '') {
+        if (consultas.choque.get({ fecha, profesional, hora, horaFin, excluir: excluirId })) throw horaOcupada();
     }
 
     return {
@@ -140,7 +167,8 @@ function crearServicioReservas(db) {
 
         horasOcupadas(fecha, profesional, excluirId = '') {
             if (!esFechaValida(fecha)) throw invalido('La fecha no es válida.');
-            return consultas.ocupadas.all(fecha, String(profesional), String(excluirId || '')).map((f) => f.hora);
+            return consultas.ocupadas.all(fecha, String(profesional), String(excluirId || ''))
+                .map((f) => ({ hora: f.hora, horaFin: f.hora_fin }));
         },
 
         crear(datos, usuarioId = null) {
@@ -164,7 +192,13 @@ function crearServicioReservas(db) {
             try {
                 return transaccion(db, () => {
                     const actual = obtenerPendiente(id);
-                    const reserva = validar({ ...actual, ...datos });
+                    const cambios = { ...datos };
+                    // Si solo se mueve la hora de inicio, la cita conserva su duración.
+                    if (cambios.hora !== undefined && cambios.horaFin === undefined) {
+                        const duracion = aMinutos(actual.horaFin) - aMinutos(actual.hora);
+                        cambios.horaFin = sumarMinutos(String(cambios.hora), duracion);
+                    }
+                    const reserva = validar({ ...actual, ...cambios });
                     const cambiaHorario = reserva.fecha !== actual.fecha || reserva.hora !== actual.hora;
                     if (cambiaHorario && yaPaso(reserva.fecha, reserva.hora)) {
                         throw invalido('No se puede reagendar a una hora que ya pasó.');

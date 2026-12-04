@@ -92,6 +92,12 @@ header {
     box-shadow: 0 6px 14px -6px rgba(139, 107, 78, 0.5);
 }
 
+.logo-icon img {
+    width: 70%;
+    height: 70%;
+    display: block;
+}
+
 .logo h1 {
     font-size: 22px;
     font-weight: 700;
@@ -168,15 +174,15 @@ body:not(.rol-admin) #detail-delete {
 
 .login-main {
     width: 100%;
-    max-width: 380px;
+    max-width: 440px;
     padding: 24px 16px;
 }
 
 .login-card {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    padding: 32px 28px;
+    gap: 18px;
+    padding: 40px 36px 36px;
     background: linear-gradient(180deg, var(--surface-soft) 0%, var(--surface) 120px);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-card);
@@ -188,25 +194,25 @@ body:not(.rol-admin) #detail-delete {
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
     text-align: center;
 }
 
 .login-brand .logo-icon {
-    width: 56px;
-    height: 56px;
-    font-size: 28px;
-    border-radius: 18px;
+    width: 76px;
+    height: 76px;
+    margin-bottom: 6px;
+    border-radius: 22px;
 }
 
 .login-brand h1 {
-    font-size: 26px;
+    font-size: 30px;
     letter-spacing: 1px;
     color: var(--primary-color);
 }
 
 .login-brand span {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--text-muted);
 }
 
@@ -220,32 +226,158 @@ body:not(.rol-admin) #detail-delete {
 }
 
 .login-submit {
-    padding: 13px;
-    font-size: 15px;
+    margin-top: 4px;
+    padding: 14px;
+    font-size: 16px;
+}
+
+@media (max-width: 480px) {
+    .login-card {
+        padding: 32px 22px 28px;
+    }
 }
 
 /* =========================================================
    Layout principal
    ========================================================= */
-main {
-    max-width: 1200px;
+/* Celular: una columna (resumen → formulario → horario → citas).
+   Escritorio: formulario y citas a la izquierda; el horario a la derecha,
+   fijo al bajar y con su propio scroll. */
+.app-main {
+    max-width: 1280px;
     margin: 0 auto;
     padding: 24px 16px;
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+        "resumen"
+        "form"
+        "horario"
+        "citas";
     gap: 24px;
     align-items: start;
 }
 
-@media (min-width: 900px) {
-    main {
-        grid-template-columns: 1.1fr 1fr;
-        padding: 32px 24px;
+#day-summary { grid-area: resumen; }
+#booking-form { grid-area: form; }
+#day-schedule { grid-area: horario; }
+#scheduled-appointments { grid-area: citas; }
+
+/* Al saltar a una tarjeta (p. ej. al prellenar el formulario), que no quede bajo el header fijo. */
+#booking-form,
+#day-schedule,
+#scheduled-appointments {
+    scroll-margin-top: 96px;
+}
+
+@media (min-width: 960px) {
+    .app-main {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+        grid-template-areas:
+            "resumen resumen"
+            "form    horario"
+            "citas   horario";
+        /* La altura extra del horario va a la última fila: las citas quedan pegadas al formulario. */
+        grid-template-rows: auto auto 1fr;
+        padding: 28px 24px;
+    }
+
+    #day-schedule {
+        position: sticky;
+        top: 96px;
+        max-height: calc(100vh - 120px);
+        display: flex;
+        flex-direction: column;
+    }
+
+    #day-schedule .schedule-slots {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 4px 2px 4px 0;
+    }
+
+    /* Mismo espacio para la barra de scroll en el encabezado y en la lista: las columnas quedan alineadas. */
+    #day-schedule .schedule-head,
+    #day-schedule .schedule-slots {
+        scrollbar-gutter: stable;
+    }
+
+    #day-schedule .schedule-head {
+        overflow: hidden;
     }
 }
 
-#scheduled-appointments {
-    grid-column: 1 / -1;
+/* =========================================================
+   Resumen del día
+   ========================================================= */
+.summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.summary-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+    background-color: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    box-shadow: var(--shadow-card);
+    transition: border-color var(--transition-duration);
+}
+
+.summary-icon {
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 19px;
+    color: var(--primary-color);
+    border-radius: 13px;
+    background: linear-gradient(135deg, var(--secondary-color), var(--accent-soft));
+}
+
+.summary-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.summary-value {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--text-color);
+    font-variant-numeric: tabular-nums;
+}
+
+.summary-label {
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.summary-card--success .summary-icon {
+    color: var(--success-color);
+    background: var(--success-soft);
+}
+
+/* "Por cerrar" se resalta solo cuando hay citas pendientes de cerrar. */
+.summary-card--warning {
+    border-color: var(--warning-soft);
+    border-left: 5px solid var(--warning-color);
+}
+
+.summary-card--warning .summary-icon {
+    background: var(--warning-soft);
+}
+
+.summary-card--warning .summary-value {
+    color: var(--warning-color);
 }
 
 /* =========================================================
@@ -525,44 +657,79 @@ main {
     box-shadow: var(--focus-ring);
 }
 
+/* Encabezado de columnas (una por profesional) y cuadrícula de franjas comparten las mismas columnas. */
+.schedule-head,
 .schedule-slots {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: 64px repeat(var(--columnas, 2), minmax(0, 1fr));
+    column-gap: 8px;
 }
 
-.time-slot {
-    display: flex;
-    align-items: flex-start;
-    gap: 16px;
-    padding: 4px 0;
+.schedule-head {
+    padding: 4px 0 10px;
 }
 
-.time-blocks {
+.schedule-head-name {
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-align: center;
+    text-transform: uppercase;
+    color: var(--primary-color);
+    background-color: var(--accent-soft);
+    border-radius: 999px;
+}
+
+.schedule-slots {
+    position: relative; /* para ubicar la hora actual con offsetTop */
+    grid-auto-rows: auto;
+    row-gap: 6px;
+}
+
+/* Separador del almuerzo (ocupa toda la fila) */
+.schedule-break {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 2px 0 2px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.schedule-break::before,
+.schedule-break::after {
+    content: "";
     flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+    border-top: 1.5px dashed var(--border-color);
 }
 
 .time-label {
-    flex-shrink: 0;
-    width: 76px;
+    align-self: center;
+    padding-right: 4px;
     font-size: 13px;
     font-weight: 600;
     color: var(--text-muted);
     text-align: right;
     font-variant-numeric: tabular-nums;
-    padding-top: 13px;
+    white-space: nowrap;
 }
 
+.time-label--past {
+    opacity: 0.6;
+}
+
+/* Cupo libre (botón: prellena el formulario con esa hora y profesional) */
 .time-block-empty {
     position: relative;
-    width: 100%;
+    min-width: 0;
+    min-height: 46px;
     font-family: inherit;
     text-align: left;
-    padding: 12px 16px 12px 22px;
+    padding: 8px 12px 8px 24px;
     border: 1.5px dashed var(--secondary-color);
     border-radius: 14px;
     background-color: var(--surface-soft);
@@ -577,7 +744,7 @@ main {
 .time-block-empty::before {
     content: "";
     position: absolute;
-    left: 10px;
+    left: 11px;
     top: 50%;
     width: 6px;
     height: 6px;
@@ -587,7 +754,7 @@ main {
 }
 
 .time-block-empty span {
-    font-size: 14px;
+    font-size: 13px;
     color: var(--text-muted);
 }
 
@@ -597,7 +764,7 @@ main {
     border-style: solid;
     border-color: var(--primary-color);
     background-color: var(--accent-soft);
-    transform: translateX(4px);
+    transform: translateY(-2px);
     box-shadow: var(--shadow-hover);
 }
 
@@ -612,13 +779,15 @@ main {
     background-color: var(--primary-color);
 }
 
-/* Hora reservada (botón: abre el detalle) */
+/* Cupo reservado (botón: abre el detalle) */
 .time-block-booked {
-    width: 100%;
+    min-width: 0;
+    min-height: 46px;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    padding: 10px 16px;
+    justify-content: flex-start;
+    gap: 1px;
+    padding: 7px 12px;
     font-family: inherit;
     text-align: left;
     background-color: var(--accent-soft);
@@ -636,7 +805,7 @@ main {
 .time-block-booked:focus-visible {
     outline: none;
     border-color: var(--primary-color);
-    transform: translateX(4px);
+    transform: translateY(-2px);
     box-shadow: var(--shadow-hover);
 }
 
@@ -645,17 +814,26 @@ main {
     border-left-color: var(--success-color);
 }
 
+/* Nombre y servicio en una línea cada uno: si no caben, terminan en "…" */
+.booked-name,
+.booked-detail {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .booked-name {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
     font-size: 14px;
     color: var(--text-color);
-    overflow-wrap: anywhere;
+}
+
+.booked-name .booked-tag {
+    margin-left: 6px;
 }
 
 .booked-tag {
+    display: inline-block;
     font-size: 11px;
     font-weight: 600;
     padding: 2px 8px;
@@ -674,14 +852,26 @@ main {
     color: var(--text-muted);
 }
 
-/* Hora que ya pasó sin reservas */
+/* Horario de la cita, solo en las que ocupan más de una franja */
+.booked-time {
+    margin-top: 2px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--primary-color);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Franja que ya pasó sin reserva */
 .time-block-past {
-    padding: 12px 16px;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     font-size: 13px;
     color: var(--text-muted);
     border: 1.5px dashed var(--border-color);
     border-radius: 14px;
-    opacity: 0.7;
+    opacity: 0.6;
 }
 
 /* =========================================================
@@ -1014,9 +1204,37 @@ main {
 /* =========================================================
    Móvil
    ========================================================= */
+@media (max-width: 760px) {
+    .summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+}
+
 @media (max-width: 600px) {
     header {
         padding: 12px 16px;
+    }
+
+    .summary-card {
+        gap: 10px;
+        padding: 12px 14px;
+        border-radius: 18px;
+    }
+
+    .summary-icon {
+        width: 36px;
+        height: 36px;
+        font-size: 16px;
+        border-radius: 11px;
+    }
+
+    .summary-value {
+        font-size: 20px;
+    }
+
+    .summary-label {
+        font-size: 12px;
     }
 
     .form-grid {
@@ -1043,8 +1261,27 @@ main {
         flex-wrap: wrap;
     }
 
+    .schedule-head,
+    .schedule-slots {
+        grid-template-columns: 56px repeat(var(--columnas, 2), minmax(0, 1fr));
+        column-gap: 6px;
+    }
+
     .time-label {
-        width: 62px;
+        padding-right: 0;
+        font-size: 11.5px;
+    }
+
+    /* El horario de la cita pasa a dos líneas para dejarle espacio al nombre. */
+    .appointment-time {
+        max-width: 84px;
         font-size: 12px;
+        text-align: center;
+        border-radius: 12px;
+    }
+
+    .time-block-booked,
+    .time-block-empty {
+        padding-right: 8px;
     }
 }

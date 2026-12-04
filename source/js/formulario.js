@@ -2,16 +2,19 @@
    Formulario "Nueva reserva"
    ========================================================= */
 (() => {
-    const { fechaLocal, llenarHoras, mostrarAviso, emitir, escuchar } = Utils;
+    const { fechaLocal, selectorHoras, mostrarAviso, emitir, escuchar } = Utils;
 
     const form = document.getElementById('booking-form');
     const campoNombre = document.getElementById('name');
     const campoFecha = document.getElementById('date');
     const campoProfesional = document.getElementById('manager');
-    const campoHora = document.getElementById('time');
+    const campoInicio = document.getElementById('time');
+    const campoFin = document.getElementById('time-end');
     const boton = form.querySelector('button[type="submit"]');
 
     /* ---------- Horas disponibles ---------- */
+
+    const horas = selectorHoras(campoInicio, campoFin);
 
     // Hora sugerida desde el horario mientras falta elegir la profesional.
     let horaPendiente = null;
@@ -19,10 +22,13 @@
     async function actualizarHoras() {
         const fecha = campoFecha.value;
         const profesional = campoProfesional.value;
-        // Conservar la hora elegida (o la que llegó del horario) si sigue libre.
-        const deseada = horaPendiente || campoHora.value;
-
-        await llenarHoras(campoHora, { fecha, profesional, deseada });
+        // Conservar las horas elegidas (o la que llegó del horario) si siguen libres.
+        await horas.actualizar({
+            fecha,
+            profesional,
+            inicio: horaPendiente || campoInicio.value,
+            fin: campoFin.value,
+        });
         if (fecha && profesional) horaPendiente = null;
     }
 
@@ -44,9 +50,13 @@
     form.addEventListener('submit', async (evento) => {
         evento.preventDefault();
         if (!nombreValido() || !form.reportValidity()) return;
-        if (campoHora.disabled) {
-            // Un select deshabilitado no se valida ni se envía: avisar aparte.
+        // Un select deshabilitado no se valida ni se envía: avisar aparte.
+        if (campoInicio.disabled) {
             mostrarAviso('No hay horas disponibles: elige otra fecha o profesional.', 'error');
+            return;
+        }
+        if (campoFin.disabled || !campoFin.value) {
+            mostrarAviso('Elige la hora de finalización.', 'error');
             return;
         }
 
@@ -61,6 +71,7 @@
                 profesional: datos.manager,
                 fecha: datos.date,
                 hora: datos.time,
+                horaFin: datos.timeEnd,
             });
             mostrarAviso('✅ Se guardó con éxito');
             form.reset();

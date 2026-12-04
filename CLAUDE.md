@@ -7,7 +7,7 @@ Sistema web de agendamiento de citas para **Serena Centro Estético**. Corre en 
 
 - **Servidor** (`server/`): Node.js ≥ 22.13 + Express 5 + SQLite con el módulo nativo `node:sqlite` (sin dependencias nativas). CommonJS.
   - `config.js` – **única fuente** de horario (`HORAS`), `SERVICIOS`, `PROFESIONALES` y ajustes (puerto, host, ruta BD, sesión, intentos de login). El navegador la recibe como `window.SERENA_CONFIG` en `GET /config.js`.
-  - `db.js` – abre `data/serena.db`, PRAGMAs (WAL, `synchronous=FULL`, foreign keys) y migraciones por `PRAGMA user_version` (agregar migraciones nuevas al final del arreglo, nunca editar las aplicadas).
+  - `db.js` – abre `data/serena.db`, PRAGMAs (WAL, `synchronous=FULL`, foreign keys) y migraciones por `PRAGMA user_version` (agregar migraciones nuevas al final del arreglo, nunca editar las aplicadas). Migración 2: columna `hora_fin`.
   - `reservas.js` – reglas de negocio; el servidor es la autoridad (valida todo, no confía en el navegador).
   - `auth.js` – usuarios (scrypt), sesiones (token en cookie HttpOnly + SameSite=Strict; en BD solo el hash), bloqueo tras 5 intentos fallidos por IP, `requiereSesion` y `requiereRol`.
   - `app.js` – rutas; `crearApp(db)` separado de `index.js` para probar sin abrir puerto.
@@ -15,16 +15,19 @@ Sistema web de agendamiento de citas para **Serena Centro Estético**. Corre en 
   - `test/api.test.js` – `npm test` (node:test, BD en memoria).
 - **API** (todas bajo `/api`, JSON; errores como `{ codigo, mensaje }`):
   - `POST/GET/DELETE /sesion` (ingresar / usuario actual / salir).
-  - `GET /reservas?fecha=` (día) · `GET /reservas?estado=agendada` (pendientes) · `GET /reservas/ocupadas?fecha&profesional&excluir` · `GET /reservas/:id`.
+  - `GET /reservas?fecha=` (día) · `GET /reservas?estado=agendada` (pendientes) · `GET /reservas/ocupadas?fecha&profesional&excluir` (devuelve `[{ hora, horaFin }]`) · `GET /reservas/:id`.
   - `POST /reservas` · `PATCH /reservas/:id` · `POST /reservas/:id/cancelar` · `POST /reservas/:id/atender` · `DELETE /reservas/:id` (solo admin).
   - Las peticiones que cambian datos deben llevar la cabecera `X-Serena: 1` (protección CSRF).
   - Códigos: `DATOS_INVALIDOS` 400, `SIN_SESION`/`CREDENCIALES` 401, `NO_AUTORIZADO` 403, `NO_EXISTE` 404, `HORA_OCUPADA`/`NO_EDITABLE` 409, `DEMASIADOS_INTENTOS` 429.
 - **Página** (`source/`): HTML + CSS + JavaScript puro, sin frameworks ni módulos ES. Express la sirve como archivos estáticos.
+  - `img/logo-serena.svg` – logo (badge del header, login y favicon).
   - `index.html` (app) y `login.html` (ingreso). Orden de scripts: `config.js` → `api.js` → `utils.js` → secciones → `app.js`.
+  - Distribución: en escritorio (≥ 960px) resumen arriba; formulario y citas a la izquierda; horario a la derecha, fijo (sticky) y con scroll propio. En celular, una columna: resumen → formulario → horario → citas.
   - `js/api.js` – `ReservasAPI`: única capa que habla con el servidor (`fetch`). Un 401 redirige a `login.html`; sin red lanza `SIN_CONEXION`.
-  - `js/utils.js` – `Utils`: fechas/horas, catálogos (llena los `<select>` de servicio y profesional desde `SERENA_CONFIG`), `llenarHoras`, `confirmar` (segunda confirmación), aviso (toast), `el()` para crear nodos con `textContent` (nunca `innerHTML` con datos de clientas) y eventos entre secciones.
+  - `js/utils.js` – `Utils`: fechas/horas (`formatoRango`), catálogos (llena los `<select>` de servicio y profesional desde `SERENA_CONFIG`), `selectorHoras` (pareja de selects inicio/fin: el fin solo ofrece horas que no se cruzan; `finesPosibles` repite la regla del servidor), `confirmar` (segunda confirmación), aviso (toast), `el()` para crear nodos con `textContent` (nunca `innerHTML` con datos de clientas) y eventos entre secciones.
   - `js/formulario.js` – formulario "Nueva reserva": validación, horas disponibles, prellenado desde el horario.
-  - `js/horario.js` – "Horario del día": navegación entre días, reservas por hora (atendidas con etiqueta), cupos libres; clic en hora libre prellena el formulario, clic en reserva abre el detalle.
+  - `js/horario.js` – "Horario del día": navegación entre días, cuadrícula con una fila por franja (separador "Almuerzo") y una columna por profesional; cada cita abarca las filas de su inicio a su fin (atendidas con ✓); cupos libres; clic en un cupo libre prellena el formulario con esa hora y profesional, clic en reserva abre el detalle. Al cambiar de día se ubica en la hora actual.
+  - `js/resumen.js` – fila "Resumen del día": citas de hoy, atendidas, por cerrar y cupos libres que quedan hoy.
   - `js/citas.js` – "Citas agendadas": pendientes; las vencidas sin cerrar salen primero con etiqueta "Por cerrar".
   - `js/detalle.js` – diálogo de la cita: ver, editar, marcar atendida, cancelar y borrar.
   - `js/app.js` – sesión (nombre/rol en el header, clase `rol-<rol>` en `<body>`, botón Salir), refresco automático cada 5 min y aviso si falla una carga.
@@ -33,8 +36,10 @@ Sistema web de agendamiento de citas para **Serena Centro Estético**. Corre en 
 
 ## Reglas de negocio
 
-- Una hora queda ocupada **por profesional** (Ximena y María pueden atender a la misma hora). Garantizado también por un índice único parcial en SQLite (`reservas_sin_cruce`).
-- Estados: `agendada` → `atendida` (solo desde el día de la cita) o `cancelada` (queda en historial y libera la hora). Solo las `agendada` se editan. Borrar es definitivo y solo para `admin`.
+- Cada cita tiene hora de inicio (`hora`, una de `HORAS`) y de finalización (`horaFin`): el final de una franja, sin cruzar el almuerzo ni pasar del cierre (6:30 PM).
+- Las citas de una misma profesional no se cruzan (`hora < otra.horaFin && horaFin > otra.hora`); Ximena y María sí pueden atender a la vez. El servidor lo verifica en una transacción; el índice único parcial `reservas_sin_cruce` (mismo inicio) es una garantía extra.
+- Al editar solo la hora de inicio, la cita conserva su duración.
+- Estados: `agendada` → `atendida` (solo desde el día de la cita) o `cancelada` (queda en historial y libera la hora). "Por cerrar" = agendada cuya hora de fin ya pasó. Solo las `agendada` se editan. Borrar es definitivo y solo para `admin`.
 - No se agenda ni se reagenda a una hora que ya pasó.
 - Roles: `recepcionista` (agenda, edita, cancela, atiende) y `admin` (además borra). La UI oculta "Borrar" con CSS (`body:not(.rol-admin)`), pero quien decide es el servidor.
 - Cancelar y borrar piden segunda confirmación; editar avisa que se reemplazan los datos (HU #06).
@@ -70,7 +75,7 @@ Sistema web de agendamiento de citas para **Serena Centro Estético**. Corre en 
 ## Datos del negocio
 
 - **Servicios** y **profesionales** (Ximena, María): en `server/config.js`.
-- **Horario de atención (por confirmar con el negocio):** franjas de 9:00 AM a 6:00 PM, sin la de 12:00 (almuerzo).
+- **Horario de atención (por confirmar con el negocio):** franjas cada media hora de 9:00 AM a 6:00 PM, sin 12:00 ni 12:30 (almuerzo). Cada cita dura de su hora de inicio a su hora de finalización (múltiplos de 30 min).
 
 ## Guía de estilo
 
@@ -88,5 +93,5 @@ Sistema web de agendamiento de citas para **Serena Centro Estético**. Corre en 
 - [ ] Paso 5: cifrado de la base de datos en reposo, respaldos automáticos y recuperación.
 - [ ] HTTPS si se abre a la red local (`HOST=0.0.0.0`), para no enviar contraseñas sin cifrar por el wifi.
 - [ ] Gestión de usuarios desde la página (hoy solo por consola) y cambio de contraseña.
-- [ ] Confirmar con el negocio el horario de atención y el contador por cupos (9 horas × 2 profesionales).
+- [ ] Confirmar con el negocio el horario de atención y el contador por cupos (17 franjas de media hora × 2 profesionales).
 - [ ] Empaquetar como app portable para Windows (requisito "idealmente portable").

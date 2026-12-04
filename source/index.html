@@ -4,12 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Serena Centro Estetico</title>
+    <link rel="icon" href="img/logo-serena.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <header>
         <div class="logo">
-            <div class="logo-icon">🌸</div>
+            <div class="logo-icon"><img src="img/logo-serena.svg" alt=""></div>
             <div>
                 <h1>Serena</h1>
                 <span>Sistema de agendamiento</span>
@@ -23,7 +24,39 @@
             <button type="button" class="logout-btn" id="logout-btn" hidden>Salir</button>
         </nav>
     </header>
-    <main>
+    <main class="app-main">
+    <!-- Resumen del día: lo llena js/resumen.js -->
+    <section id="day-summary" class="summary" aria-label="Resumen de hoy">
+        <div class="summary-card">
+            <div class="summary-icon">🗓️</div>
+            <div class="summary-text">
+                <strong class="summary-value" id="summary-total">–</strong>
+                <span class="summary-label">Citas hoy</span>
+            </div>
+        </div>
+        <div class="summary-card summary-card--success">
+            <div class="summary-icon">✔</div>
+            <div class="summary-text">
+                <strong class="summary-value" id="summary-done">–</strong>
+                <span class="summary-label">Atendidas</span>
+            </div>
+        </div>
+        <div class="summary-card" id="summary-overdue-card">
+            <div class="summary-icon">⏳</div>
+            <div class="summary-text">
+                <strong class="summary-value" id="summary-overdue">–</strong>
+                <span class="summary-label">Por cerrar</span>
+            </div>
+        </div>
+        <div class="summary-card">
+            <div class="summary-icon">✨</div>
+            <div class="summary-text">
+                <strong class="summary-value" id="summary-free">–</strong>
+                <span class="summary-label">Cupos libres hoy</span>
+            </div>
+        </div>
+    </section>
+
     <form id="booking-form" class="form-grid" novalidate>
         <div class="section-header full">
             <div class="icon">📝</div>
@@ -60,15 +93,22 @@
         </select>
         </div>
         
-        <div class="form-group">
+        <div class="form-group full">
         <label for="date">FECHA</label>
         <input type="date" id="date" name="date" required>
         </div>
-        
+
         <div class="form-group">
-        <label for="time">HORA</label>
+        <label for="time">HORA DE INICIO</label>
         <select id="time" name="time" required disabled>
             <option value="">Elige fecha y profesional</option>
+        </select>
+        </div>
+
+        <div class="form-group">
+        <label for="time-end">HORA DE FINALIZACIÓN</label>
+        <select id="time-end" name="timeEnd" required disabled>
+            <option value="">Elige la hora de inicio</option>
         </select>
         </div>
         
@@ -89,6 +129,8 @@
             <button type="button" class="day-nav-btn" id="schedule-next" aria-label="Día siguiente">›</button>
             <button type="button" class="day-nav-today" id="schedule-today" hidden>Hoy</button>
         </div>
+        <!-- Una columna por profesional: los nombres los pone js/horario.js -->
+        <div id="schedule-head" class="schedule-head"></div>
         <div id="schedule-slots" class="schedule-slots"></div>
     </section>
     <section id="scheduled-appointments">
@@ -149,13 +191,17 @@
                     <label for="edit-manager">PROFESIONAL ENCARGADA</label>
                     <select id="edit-manager" required></select>
                 </div>
-                <div class="form-group">
+                <div class="form-group full">
                     <label for="edit-date">FECHA</label>
                     <input type="date" id="edit-date" required>
                 </div>
                 <div class="form-group">
-                    <label for="edit-time">HORA</label>
+                    <label for="edit-time">HORA DE INICIO</label>
                     <select id="edit-time" required></select>
+                </div>
+                <div class="form-group">
+                    <label for="edit-time-end">HORA DE FINALIZACIÓN</label>
+                    <select id="edit-time-end" required></select>
                 </div>
                 <div class="dialog-actions full">
                     <button type="button" class="btn" id="edit-back">Volver</button>
@@ -184,6 +230,7 @@
     <script src="js/formulario.js"></script>
     <script src="js/horario.js"></script>
     <script src="js/citas.js"></script>
+    <script src="js/resumen.js"></script>
     <script src="js/detalle.js"></script>
     <script src="js/app.js"></script>
 </body>

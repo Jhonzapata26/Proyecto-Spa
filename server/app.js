@@ -44,6 +44,7 @@ function crearApp(db) {
     app.get('/config.js', (req, res) => {
         const publica = {
             HORAS: config.HORAS,
+            MINUTOS_FRANJA: config.MINUTOS_FRANJA,
             SERVICIOS: config.SERVICIOS,
             PROFESIONALES: config.PROFESIONALES,
         };
