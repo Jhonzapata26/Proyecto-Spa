@@ -7,6 +7,7 @@
 const crypto = require('node:crypto');
 const { DURACION_SESION_HORAS, MAX_INTENTOS_LOGIN, BLOQUEO_LOGIN_MINUTOS } = require('./config');
 const { ErrorApp } = require('./errores');
+const { transaccion } = require('./db');
 
 const COOKIE = 'serena_sesion';
 const ROLES = ['admin', 'recepcionista'];
@@ -51,9 +52,47 @@ function opcionesCookie(req, maxAgeSegundos) {
 
 /* ---------- Servicio de usuarios y sesiones ---------- */
 
+const invalido = (mensaje) => new ErrorApp(400, 'DATOS_INVALIDOS', mensaje);
+
+function validarClave(clave) {
+    const texto = String(clave ?? '');
+    if (texto.length < 8) throw invalido('La contraseña debe tener al menos 8 caracteres.');
+    if (texto.length > 200) throw invalido('La contraseña es demasiado larga.');
+    return texto;
+}
+
+function validarNombre(nombre) {
+    const texto = String(nombre ?? '').trim().replace(/\s+/g, ' ');
+    if (texto.length < 2 || texto.length > 60) throw invalido('El nombre de la persona debe tener entre 2 y 60 letras.');
+    return texto;
+}
+
+function validarRol(rol) {
+    if (!ROLES.includes(rol)) throw invalido(`El rol debe ser: ${ROLES.join(' o ')}.`);
+    return rol;
+}
+
+/** Fila de la base de datos -> objeto que usa el navegador (sin el hash de la contraseña). */
+function aUsuario(fila) {
+    return {
+        id: fila.id,
+        usuario: fila.usuario,
+        nombre: fila.nombre,
+        rol: fila.rol,
+        activo: Boolean(fila.activo),
+        creadoEn: fila.creado_en,
+    };
+}
+
 function crearServicioAuth(db) {
     const consultas = {
         usuarioPorNombre: db.prepare('SELECT * FROM usuarios WHERE usuario = ?'),
+        usuarioPorId: db.prepare('SELECT * FROM usuarios WHERE id = ?'),
+        todosLosUsuarios: db.prepare('SELECT * FROM usuarios ORDER BY activo DESC, nombre COLLATE NOCASE'),
+        actualizarUsuario: db.prepare('UPDATE usuarios SET nombre = ?, rol = ?, activo = ? WHERE id = ?'),
+        otrasAdminsActivas: db.prepare(`
+            SELECT COUNT(*) AS total FROM usuarios WHERE rol = 'admin' AND activo = 1 AND id <> ?`),
+        borrarOtrasSesiones: db.prepare('DELETE FROM sesiones WHERE usuario_id = ? AND token_hash <> ?'),
         contarUsuarios: db.prepare('SELECT COUNT(*) AS total FROM usuarios'),
         insertarUsuario: db.prepare(`
             INSERT INTO usuarios (usuario, nombre, rol, clave_hash) VALUES (?, ?, ?, ?)`),
@@ -92,21 +131,83 @@ function crearServicioAuth(db) {
     }
 
     const servicio = {
+        /** Crea un usuario y lo devuelve. */
         crearUsuario({ usuario, nombre, rol, clave }) {
-            usuario = String(usuario || '').trim();
-            nombre = String(nombre || '').trim();
+            usuario = String(usuario ?? '').trim();
             if (!/^[a-zA-Z0-9._-]{3,30}$/.test(usuario)) {
-                throw new ErrorApp(400, 'DATOS_INVALIDOS', 'El usuario debe tener de 3 a 30 letras, números, punto o guion, sin espacios.');
+                throw invalido('El usuario debe tener de 3 a 30 letras, números, punto o guion, sin espacios.');
             }
-            if (nombre.length < 2) throw new ErrorApp(400, 'DATOS_INVALIDOS', 'Escribe el nombre de la persona.');
-            if (!ROLES.includes(rol)) throw new ErrorApp(400, 'DATOS_INVALIDOS', `El rol debe ser: ${ROLES.join(' o ')}.`);
-            if (String(clave || '').length < 8) {
-                throw new ErrorApp(400, 'DATOS_INVALIDOS', 'La contraseña debe tener al menos 8 caracteres.');
-            }
+            nombre = validarNombre(nombre);
+            validarRol(rol);
+            clave = validarClave(clave);
             if (consultas.usuarioPorNombre.get(usuario)) {
                 throw new ErrorApp(409, 'USUARIO_EXISTE', 'Ya existe un usuario con ese nombre.');
             }
-            consultas.insertarUsuario.run(usuario, nombre, rol, hashClave(clave));
+            const { lastInsertRowid } = consultas.insertarUsuario.run(usuario, nombre, rol, hashClave(clave));
+            return aUsuario(consultas.usuarioPorId.get(lastInsertRowid));
+        },
+
+        /** Todos los usuarios, activos primero (para la administradora). */
+        listarTodos() {
+            return consultas.todosLosUsuarios.all().map(aUsuario);
+        },
+
+        /**
+         * Cambia nombre, rol o si está activo. `actorId` es quien hace el cambio:
+         * nadie se quita a sí mismo el acceso ni el rol, y siempre queda una administradora activa.
+         */
+        actualizarUsuario(id, cambios, actorId) {
+            return transaccion(db, () => {
+                const fila = consultas.usuarioPorId.get(Number(id));
+                if (!fila) throw new ErrorApp(404, 'NO_EXISTE', 'El usuario ya no existe.');
+
+                const nombre = cambios.nombre === undefined ? fila.nombre : validarNombre(cambios.nombre);
+                const rol = cambios.rol === undefined ? fila.rol : validarRol(cambios.rol);
+                if (cambios.activo !== undefined && typeof cambios.activo !== 'boolean') {
+                    throw invalido('El estado del usuario no es válido.');
+                }
+                const activo = cambios.activo === undefined ? Boolean(fila.activo) : cambios.activo;
+
+                if (fila.id === actorId && (!activo || rol !== fila.rol)) {
+                    throw new ErrorApp(409, 'NO_EDITABLE', 'No puedes desactivar tu propio usuario ni cambiar tu rol.');
+                }
+                const eraAdminActiva = fila.rol === 'admin' && fila.activo;
+                if (eraAdminActiva && !(rol === 'admin' && activo) && consultas.otrasAdminsActivas.get(fila.id).total === 0) {
+                    throw new ErrorApp(409, 'NO_EDITABLE', 'Debe quedar al menos una administradora activa.');
+                }
+
+                consultas.actualizarUsuario.run(nombre, rol, activo ? 1 : 0, fila.id);
+                if (!activo) consultas.borrarSesionesDe.run(fila.id); // sale de inmediato
+                return aUsuario(consultas.usuarioPorId.get(fila.id));
+            });
+        },
+
+        /** La administradora le pone una contraseña nueva a otra persona (cierra sus sesiones). */
+        restablecerClave(id, clave, actorId) {
+            const fila = consultas.usuarioPorId.get(Number(id));
+            if (!fila) throw new ErrorApp(404, 'NO_EXISTE', 'El usuario ya no existe.');
+            if (fila.id === actorId) {
+                throw new ErrorApp(409, 'NO_EDITABLE', 'Para tu propia contraseña usa "Cambiar mi contraseña".');
+            }
+            consultas.cambiarClave.run(hashClave(validarClave(clave)), fila.id);
+            consultas.borrarSesionesDe.run(fila.id);
+        },
+
+        /**
+         * Cada persona cambia su contraseña dando la actual. Las demás sesiones
+         * de ese usuario se cierran; la actual (`token`) sigue abierta.
+         */
+        cambiarMiClave(usuarioId, { claveActual, claveNueva }, token, ip) {
+            revisarBloqueo(ip);
+            const fila = consultas.usuarioPorId.get(usuarioId);
+            if (!fila || !verificarClave(String(claveActual ?? ''), fila.clave_hash)) {
+                registrarFallo(ip);
+                throw invalido('La contraseña actual no es correcta.');
+            }
+            const nueva = validarClave(claveNueva);
+            if (nueva === String(claveActual)) throw invalido('La nueva contraseña debe ser distinta de la actual.');
+            consultas.cambiarClave.run(hashClave(nueva), fila.id);
+            consultas.borrarOtrasSesiones.run(fila.id, sha256(String(token)));
         },
 
         listarUsuarios() {
@@ -117,10 +218,7 @@ function crearServicioAuth(db) {
         cambiarClave(usuario, clave) {
             const fila = consultas.usuarioPorNombre.get(String(usuario || '').trim());
             if (!fila) throw new ErrorApp(404, 'NO_EXISTE', `No existe el usuario "${usuario}".`);
-            if (String(clave || '').length < 8) {
-                throw new ErrorApp(400, 'DATOS_INVALIDOS', 'La contraseña debe tener al menos 8 caracteres.');
-            }
-            consultas.cambiarClave.run(hashClave(clave), fila.id);
+            consultas.cambiarClave.run(hashClave(validarClave(clave)), fila.id);
             consultas.borrarSesionesDe.run(fila.id);
         },
 

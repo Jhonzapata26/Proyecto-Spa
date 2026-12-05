@@ -3,12 +3,21 @@
    Sirve cuando alguien la olvidó o la creó mal.
    Solo puede usarlo quien tenga acceso al equipo del servidor.
    ========================================================= */
-const { abrir } = require('../db');
+const { abrir, avisarClaveNueva } = require('../db');
+const { comando } = require('../comandos');
 const { crearServicioAuth } = require('../auth');
 const { crearConsola } = require('./consola');
 
 (async () => {
-    const db = abrir();
+    let db;
+    try {
+        db = abrir();
+    } catch (error) {
+        console.error(`\n❌ ${error.message}\n`);
+        process.exitCode = 1;
+        return;
+    }
+    avisarClaveNueva(db);
     const auth = crearServicioAuth(db);
     const consola = crearConsola();
 
@@ -17,7 +26,7 @@ const { crearConsola } = require('./consola');
     try {
         const usuarios = auth.listarUsuarios();
         if (usuarios.length === 0) {
-            throw new Error('Todavía no hay usuarios. Crea uno con:  npm run crear-usuario');
+            throw new Error(`Todavía no hay usuarios. Crea uno con:  ${comando('crear-usuario')}`);
         }
 
         console.log('Usuarios registrados:');

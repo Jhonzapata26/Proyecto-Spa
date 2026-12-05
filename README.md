@@ -17,6 +17,20 @@ npm start
 
 Luego abre <http://localhost:3000> en el navegador e ingresa con el usuario creado.
 
+## Versión portable para Windows
+
+Para instalar en el equipo de recepción sin instalar Node.js:
+
+```bash
+npm run empaquetar
+```
+
+Genera `dist/Serena/` y `dist/Serena-<versión>-portable.zip` (≈ 32 MB). Hay que generarlo en Windows x64,
+porque incluye el `node.exe` del equipo donde se ejecuta. Se copia la carpeta `Serena` al equipo y se abre
+**«Iniciar Serena.cmd»**: la primera vez pide crear la administradora; después enciende el servidor y abre
+el navegador. Los datos quedan en `Serena\datos\`. Para actualizar, se reemplaza solo la carpeta `app`.
+Las instrucciones para el negocio están en `empaquetado/LEEME.txt` (va dentro del paquete).
+
 ## Roles
 
 | Acción                                      | Recepcionista | Administradora |
@@ -24,9 +38,19 @@ Luego abre <http://localhost:3000> en el navegador e ingresa con el usuario crea
 | Agendar, editar y reagendar citas           | ✅            | ✅             |
 | Marcar como atendida y cancelar             | ✅            | ✅             |
 | Borrar citas definitivamente                | ❌            | ✅             |
+| Cambiar su propia contraseña                | ✅            | ✅             |
+| Crear, editar y desactivar usuarios         | ❌            | ✅             |
 
-Los usuarios se crean con `npm run crear-usuario`. Si alguien olvida su contraseña (o la creó mal),
-se cambia con `npm run cambiar-clave`, que además muestra la lista de usuarios registrados.
+El primer usuario se crea con `npm run crear-usuario` (se recomienda que sea administradora).
+Después, la administradora gestiona los usuarios desde la página con el botón **👥 Usuarios**:
+crear, cambiar nombre y rol, poner una contraseña nueva a quien la olvidó, y desactivar o reactivar
+(desactivar cierra su sesión de inmediato; sus citas se conservan). Nadie puede desactivarse ni
+cambiarse el rol a sí misma, y siempre queda al menos una administradora activa.
+
+Cada persona cambia su propia contraseña haciendo clic en su nombre (arriba a la derecha).
+
+Si nadie puede ingresar (por ejemplo, la administradora olvidó su contraseña), en el equipo del
+servidor se usa `npm run cambiar-clave`.
 
 ## Configuración
 
@@ -37,11 +61,46 @@ Variables de entorno opcionales:
 | `PORT`    | `3000`               | Puerto del servidor.                                                  |
 | `HOST`    | `127.0.0.1`          | `0.0.0.0` para abrirlo a la red local (usar desde el celular).        |
 | `RUTA_BD` | `data/serena.db`     | Ubicación del archivo de la base de datos.                            |
+| `RUTA_CLAVE` | `~/.serena/serena.key` | Archivo con la clave de cifrado (fuera de la carpeta del proyecto). |
+| `RUTA_RESPALDOS` | `data/respaldos` | Carpeta de respaldos. Mejor en otro disco, USB o carpeta en la nube. |
+| `HTTPS` | `auto` | `auto`: HTTPS cuando `HOST` no es solo este equipo. `1` siempre, `0` nunca. |
+| `RUTA_CERTIFICADOS` | `~/.serena/certificados` | Autoridad local y certificado del servidor para HTTPS. |
 
 Horario de atención, servicios y profesionales se cambian en `server/config.js`.
 
-> ⚠️ Con `HOST=0.0.0.0` las contraseñas viajan sin cifrar por el wifi del local hasta
-> que se configure HTTPS. Úsalo solo en una red de confianza.
+### Red local y HTTPS
+
+Con `HOST=0.0.0.0` (o «Iniciar Serena (red local).cmd» en la versión portable) el servidor se abre
+al wifi del local y usa **HTTPS** automáticamente, para que contraseñas y datos de las clientas no
+viajen en claro. En el mismo puerto, lo que llegue por `http://` se redirige a `https://`.
+
+- La primera vez se crea una **autoridad de certificación local** («Serena CA local», 10 años) en
+  `RUTA_CERTIFICADOS`, y con ella un certificado del servidor con las IP y el nombre del equipo.
+  Si cambian las IP, el certificado del servidor se renueva solo; la autoridad no cambia.
+- Para que los navegadores no muestren «La conexión no es privada», se instala la autoridad una vez:
+  en los celulares desde `http://<ip>:3000/certificado.html` (instrucciones para Android e iPhone);
+  en el equipo de recepción con `npm run instalar-certificado` (Windows, almacén del usuario).
+- La consola muestra las direcciones para los celulares y la huella SHA-256 de la autoridad.
+- La clave privada de la autoridad (`serena-ca.key`) no debe salir del equipo: con ella se podrían
+  falsificar certificados para los celulares que confían en Serena.
+
+## Seguridad de los datos y respaldos
+
+- **Cifrado:** el nombre y el teléfono de las clientas se guardan cifrados (AES-256-GCM).
+  La clave se crea sola la primera vez que arranca el servidor, en `RUTA_CLAVE`
+  (por defecto `C:\Users\<usuario>\.serena\serena.key`).
+  **Guarda una copia de ese archivo en una USB o lugar seguro fuera del local:** sin él no se
+  pueden leer los datos ni los respaldos. Si el servidor no la encuentra, no arranca (no crea otra).
+- **Respaldos automáticos:** mientras el servidor está encendido se hace un respaldo cifrado cada
+  4 horas (y al arrancar si el último es más viejo). Se conservan los 90 más recientes.
+  Respaldo inmediato: `npm run respaldar`.
+- **Recuperar:** con el servidor apagado, `npm run restaurar` muestra los respaldos, pide confirmación
+  y reemplaza la base. La base anterior no se borra: queda como `serena.db.antes-de-restaurar-<fecha>`.
+  Para restaurar en otro equipo, copia también el archivo de clave a `RUTA_CLAVE`.
+- **Cortes de energía:** la base usa WAL con `synchronous=FULL`; al arrancar se revisa que no esté
+  dañada y, si lo está, el servidor indica cómo restaurar.
+- **Recomendado:** activar BitLocker en el disco de Windows, para que un equipo robado no exponga
+  la clave ni las contraseñas.
 
 ## Pruebas
 
@@ -57,9 +116,12 @@ server/          servidor (Express + SQLite)
   db.js          base de datos y migraciones
   reservas.js    reglas de negocio de las citas
   auth.js        usuarios, contraseñas y sesiones
+  cifrado.js     clave de cifrado y cifrado AES-256-GCM
+  respaldos.js   respaldos cifrados y restauración
   app.js         rutas de la API
-  scripts/       crear-usuario y cambiar-clave
+  scripts/       crear-usuario, cambiar-clave, respaldar y restaurar
   test/          pruebas de la API
 source/          página web (HTML, CSS y JavaScript sin frameworks)
-data/            base de datos (no se sube al repositorio)
+empaquetado/     versión portable: empaquetar.js, lanzadores .cmd y LEEME.txt
+data/            base de datos y respaldos (no se suben al repositorio)
 ```

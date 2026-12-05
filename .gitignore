@@ -1,6 +1,9 @@
 # Documentación del proyecto (no se sube al repositorio)
 Documentation/
 
+# Versión portable generada (npm run empaquetar)
+dist/
+
 # Node
 node_modules/
 npm-debug.log*

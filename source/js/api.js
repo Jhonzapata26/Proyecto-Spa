@@ -74,5 +74,12 @@ const ReservasAPI = (() => {
         iniciarSesion: (usuario, clave) => pedir('POST', '/sesion', { usuario, clave }),
         sesionActual: () => pedir('GET', '/sesion').then((r) => r.usuario),
         cerrarSesion: () => pedir('DELETE', '/sesion'),
+        cambiarMiClave: (claveActual, claveNueva) => pedir('POST', '/sesion/clave', { claveActual, claveNueva }),
+
+        /* Usuarios (solo administradora) */
+        listarUsuarios: () => pedir('GET', '/usuarios'),
+        crearUsuario: (datos) => pedir('POST', '/usuarios', datos),
+        actualizarUsuario: (usuarioId, cambios) => pedir('PATCH', `/usuarios/${id(usuarioId)}`, cambios),
+        restablecerClave: (usuarioId, clave) => pedir('POST', `/usuarios/${id(usuarioId)}/clave`, { clave }),
     };
 })();

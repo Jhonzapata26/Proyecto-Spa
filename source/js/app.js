@@ -1,7 +1,8 @@
 /* =========================================================
    Arranque: sesión del usuario y actualización automática.
    Las secciones se registran solas (formulario.js, horario.js,
-   citas.js, detalle.js); aquí solo se avisa cuándo volver a pintar.
+   citas.js, detalle.js, usuarios.js); aquí solo se avisa cuándo volver
+   a pintar y se comparte el usuario de la sesión ('sesion:lista').
    ========================================================= */
 (() => {
     const { mostrarAviso, emitir } = Utils;
@@ -17,8 +18,10 @@
             document.getElementById('user-role').textContent = ROLES[usuario.rol] || usuario.rol;
             document.getElementById('user-chip').hidden = false;
             document.getElementById('logout-btn').hidden = false;
+            document.getElementById('users-btn').hidden = usuario.rol !== 'admin';
             // El CSS usa esta clase para mostrar u ocultar acciones según el rol.
             document.body.classList.add(`rol-${usuario.rol}`);
+            emitir('sesion:lista', usuario);
         } catch (error) {
             if (error.codigo === 'SIN_SESION') location.href = 'login.html';
             else mostrarAviso(error.message, 'error');

@@ -1,0 +1,82 @@
+SERENA - Sistema de agendamiento (versión portable para Windows)
+================================================================
+
+No necesita instalar nada: esta carpeta trae todo lo necesario.
+Funciona sin internet. Requiere Windows 10 u 11 de 64 bits.
+
+
+CÓMO EMPEZAR
+------------
+1. Copia la carpeta "Serena" completa al equipo de recepción
+   (por ejemplo en Documentos o en C:\Serena). No la ejecutes desde dentro del .zip.
+2. Haz doble clic en "Iniciar Serena.cmd".
+   - La primera vez pide crear la cuenta de la administradora (usuario, nombre y contraseña).
+   - Luego se abre el navegador con el sistema. Si no se abre, entra a http://localhost:3000
+3. Mientras se usa Serena, deja abierta la ventana negra. Al cerrarla se apaga el sistema.
+   Si vuelves a hacer doble clic en "Iniciar Serena.cmd" con el sistema encendido,
+   solo se abre el navegador.
+
+Consejo: clic derecho en "Iniciar Serena.cmd" > Enviar a > Escritorio (crear acceso directo).
+
+Si Windows muestra "Windows protegió su PC", elige "Más información" > "Ejecutar de todas formas".
+
+
+USAR SERENA DESDE CELULARES (RED LOCAL)
+--------------------------------------
+1. En el equipo de recepción abre "Iniciar Serena (red local).cmd" en lugar de "Iniciar Serena.cmd".
+   La primera vez Windows pregunta si permite el acceso a la red: elige "Redes privadas" y "Permitir".
+2. La ventana negra muestra la dirección para los celulares, por ejemplo  https://192.168.1.20:3000
+3. La conexión va cifrada (HTTPS). Para que el navegador no diga "La conexión no es privada",
+   instala una sola vez el certificado de Serena en cada celular:
+   desde el celular entra a  http://192.168.1.20:3000/certificado.html  (con la IP que muestra
+   la ventana) y sigue los pasos para Android o iPhone.
+4. En el equipo de recepción, abre una vez "Instalar certificado.cmd" y responde "Sí" al aviso.
+
+El celular debe estar en el mismo wifi del local. Si el router le cambia la IP al equipo,
+Serena renueva su certificado sola; los celulares no tienen que instalar nada de nuevo.
+
+
+USUARIOS
+--------
+La administradora crea y gestiona los usuarios desde la página (botón "Usuarios").
+Cada persona cambia su contraseña haciendo clic en su nombre, arriba a la derecha.
+Si nadie puede ingresar (por ejemplo, se olvidó la contraseña de la administradora):
+"Cambiar clave.cmd".
+
+
+DATOS, CLAVE Y RESPALDOS  (IMPORTANTE)
+--------------------------------------
+- Las citas se guardan en la carpeta "datos" (dentro de esta carpeta).
+- El nombre y el teléfono de las clientas se guardan cifrados. La clave de cifrado
+  se crea la primera vez en:  C:\Users\<tu usuario>\.serena\serena.key
+  >>> Guarda una copia de ese archivo en una USB fuera del local. <<<
+  Sin ella no se pueden leer los datos ni los respaldos.
+- Mientras Serena está encendida se hace un respaldo cifrado cada 4 horas en
+  "datos\respaldos". Respaldo inmediato: "Respaldar ahora.cmd".
+  Conviene copiar de vez en cuando la carpeta "datos\respaldos" a una USB.
+- Para recuperar la información: cierra Serena y abre "Restaurar respaldo.cmd".
+
+Para pasar Serena a otro equipo: copia la carpeta "Serena" completa (con "datos")
+y la carpeta  C:\Users\<usuario>\.serena\  (clave y certificados) al equipo nuevo.
+Si no copias los certificados, se crean otros y hay que instalarlos de nuevo en los celulares.
+
+
+ACTUALIZAR A UNA VERSIÓN NUEVA
+------------------------------
+1. Cierra Serena.
+2. Reemplaza la carpeta "app" por la de la versión nueva.
+   NO borres la carpeta "datos".
+3. Abre "Iniciar Serena.cmd" como siempre.
+
+
+ARCHIVOS
+--------
+Iniciar Serena.cmd       enciende el sistema y abre el navegador (solo este equipo)
+Iniciar Serena (red local).cmd   igual, pero también para celulares en el wifi (HTTPS)
+Instalar certificado.cmd quita la advertencia de seguridad en este equipo
+Crear usuario.cmd        crea un usuario desde la consola
+Cambiar clave.cmd        cambia la contraseña de cualquier usuario
+Respaldar ahora.cmd      hace un respaldo en este momento
+Restaurar respaldo.cmd   recupera los datos desde un respaldo
+datos\                   base de datos y respaldos (se crea al iniciar)
+app\                     el programa (no modificar)

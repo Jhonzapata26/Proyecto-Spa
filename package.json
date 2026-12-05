@@ -8,6 +8,10 @@
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "crear-usuario": "node --disable-warning=ExperimentalWarning server/scripts/crear-usuario.js",
     "cambiar-clave": "node --disable-warning=ExperimentalWarning server/scripts/cambiar-clave.js",
+    "respaldar": "node --disable-warning=ExperimentalWarning server/scripts/respaldar.js",
+    "restaurar": "node --disable-warning=ExperimentalWarning server/scripts/restaurar.js",
+    "instalar-certificado": "node --disable-warning=ExperimentalWarning server/scripts/instalar-certificado.js",
+    "empaquetar": "node empaquetado/empaquetar.js",
     "test": "node --disable-warning=ExperimentalWarning --test \"server/test/**/*.test.js\""
   },
   "engines": {

@@ -11,6 +11,9 @@
         error.hidden = !mensaje;
     }
 
+    // En la red local (HTTPS) se ofrece instalar el certificado para quitar la advertencia.
+    document.getElementById('cert-help').hidden = location.protocol !== 'https:';
+
     // Si ya hay una sesión abierta, entrar directo.
     ReservasAPI.sesionActual()
         .then(() => location.replace('./'))

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conexión segura · Serena Centro Estético</title>
+    <link rel="icon" href="img/logo-serena.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="style.css">
+</head>
+<!-- Esta página también se abre por http:// (antes de confiar en el certificado):
+     no usa JavaScript ni datos del servidor, solo style.css y el logo. -->
+<body class="login-page">
+    <main class="login-main cert-main">
+        <article class="login-card cert-card">
+            <div class="login-brand">
+                <div class="logo-icon"><img src="img/logo-serena.svg" alt=""></div>
+                <h1>Conexión segura</h1>
+                <span>Se hace una sola vez en cada celular o computador</span>
+            </div>
+
+            <p class="cert-text">
+                Cuando Serena se usa desde el wifi del local, la conexión va cifrada para que nadie
+                pueda ver las contraseñas ni los datos de las clientas. Para que el navegador reconozca
+                a Serena y no muestre <em>"La conexión no es privada"</em>, instala su certificado:
+            </p>
+
+            <a class="btn btn--primary login-submit" href="serena-ca.crt" download>⬇️ Descargar certificado de Serena</a>
+
+            <details class="cert-steps" open>
+                <summary>📱 Android</summary>
+                <ol>
+                    <li>Toca el botón de arriba para descargar <strong>serena-ca.crt</strong>.</li>
+                    <li>Abre <strong>Ajustes → Seguridad y privacidad → Más ajustes de seguridad →
+                        Cifrado y credenciales → Instalar un certificado → Certificado de CA</strong>.
+                        (El nombre del menú cambia según la marca: busca "certificado" en Ajustes.)</li>
+                    <li>Toca <strong>Instalar de todas formas</strong>, confirma con tu PIN o huella y elige el
+                        archivo <strong>serena-ca.crt</strong> de Descargas.</li>
+                    <li>Cierra el navegador y vuelve a abrir Serena.</li>
+                </ol>
+            </details>
+
+            <details class="cert-steps">
+                <summary>📱 iPhone</summary>
+                <ol>
+                    <li>Abre esta página en <strong>Safari</strong> y toca el botón de descarga → <strong>Permitir</strong>.</li>
+                    <li>Ve a <strong>Ajustes → Perfil descargado → Instalar</strong> (pide el código del iPhone).</li>
+                    <li>Luego <strong>Ajustes → General → Información → Ajustes de confianza de certificados</strong>
+                        y activa <strong>Serena CA local</strong>.</li>
+                    <li>Vuelve a abrir Serena.</li>
+                </ol>
+            </details>
+
+            <details class="cert-steps">
+                <summary>💻 Computador con Windows</summary>
+                <ol>
+                    <li>En el equipo donde está instalado Serena: abre <strong>«Instalar certificado.cmd»</strong>
+                        y acepta el aviso de Windows.</li>
+                    <li>En otro computador: descarga el certificado, ábrelo con doble clic →
+                        <strong>Instalar certificado → Usuario actual → Colocar todos los certificados en el siguiente
+                        almacén → Entidades de certificación raíz de confianza</strong> → Finalizar.</li>
+                    <li>Cierra y vuelve a abrir el navegador.</li>
+                </ol>
+            </details>
+
+            <p class="detail-note">
+                Solo instala este certificado si lo descargas desde el equipo de recepción de Serena, en el wifi del local.
+                Si Windows o el celular muestran una "huella" (SHA-256), debe coincidir con la que aparece en la
+                ventana negra de Serena al encenderla.
+            </p>
+
+            <a class="btn cert-back" href="./">Ir a Serena</a>
+        </article>
+    </main>
+</body>
+</html>

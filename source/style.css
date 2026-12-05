@@ -122,6 +122,23 @@ header {
     flex-direction: column;
     align-items: flex-end;
     line-height: 1.2;
+    padding: 6px 12px;
+    font-family: inherit;
+    text-align: right;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius-field);
+    cursor: pointer;
+    transition:
+        background-color var(--transition-duration),
+        border-color var(--transition-duration);
+}
+
+.user-chip:hover,
+.user-chip:focus-visible {
+    outline: none;
+    background-color: var(--accent-soft);
+    border-color: var(--border-color);
 }
 
 .user-name {
@@ -157,8 +174,9 @@ header {
     color: #fff;
 }
 
-/* Borrar citas es solo para la administradora (el servidor también lo bloquea). */
-body:not(.rol-admin) #detail-delete {
+/* Borrar citas y gestionar usuarios es solo para la administradora (el servidor también lo bloquea). */
+body:not(.rol-admin) #detail-delete,
+body:not(.rol-admin) #users-btn {
     display: none;
 }
 
@@ -229,6 +247,62 @@ body:not(.rol-admin) #detail-delete {
     margin-top: 4px;
     padding: 14px;
     font-size: 16px;
+}
+
+.login-help {
+    font-size: 13px;
+    text-align: center;
+    color: var(--text-muted);
+}
+
+.login-help a {
+    color: var(--primary-color);
+    font-weight: 600;
+}
+
+/* Página "Conexión segura" (certificado.html) */
+.cert-main {
+    max-width: 640px;
+}
+
+.cert-text {
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--text-color);
+}
+
+.login-submit[download] {
+    text-align: center;
+    text-decoration: none;
+}
+
+.cert-steps {
+    padding: 12px 16px;
+    background-color: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+}
+
+.cert-steps summary {
+    font-weight: 600;
+    color: var(--primary-color);
+    cursor: pointer;
+}
+
+.cert-steps ol {
+    margin: 10px 0 2px;
+    padding-left: 20px;
+    font-size: 14px;
+    line-height: 1.55;
+}
+
+.cert-steps li + li {
+    margin-top: 6px;
+}
+
+.cert-back {
+    align-self: center;
+    text-decoration: none;
 }
 
 @media (max-width: 480px) {
@@ -1191,6 +1265,120 @@ body:not(.rol-admin) #detail-delete {
     margin-top: 12px;
 }
 
+.btn--small {
+    padding: 6px 12px;
+    font-size: 13px;
+    border-radius: 10px;
+}
+
+.form-grid--single {
+    grid-template-columns: 1fr;
+    margin-top: 12px;
+}
+
+.form-grid--single .detail-note {
+    margin-top: 0;
+}
+
+/* =========================================================
+   Usuarios (diálogo de la administradora)
+   ========================================================= */
+.users-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.user-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    background-color: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    transition:
+        border-color var(--transition-duration),
+        box-shadow var(--transition-duration);
+}
+
+.user-row:hover {
+    border-color: var(--secondary-color);
+    box-shadow: var(--shadow-hover);
+}
+
+.user-row--inactive {
+    background-color: var(--surface-soft);
+}
+
+.user-row--inactive .user-avatar,
+.user-row--inactive .user-info {
+    opacity: 0.6;
+}
+
+.user-avatar {
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    color: var(--primary-color);
+    background: linear-gradient(135deg, var(--secondary-color), var(--accent-soft));
+    border-radius: 12px;
+}
+
+.user-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.user-info-name {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.user-info-meta {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+.user-tag {
+    display: inline-block;
+    padding: 1px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    vertical-align: 1px;
+    color: var(--primary-color);
+    background-color: var(--accent-soft);
+    border-radius: 999px;
+}
+
+.user-tag--off {
+    color: var(--error-color);
+    background-color: var(--error-soft);
+}
+
+.user-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.user-empty {
+    padding: 16px;
+    text-align: center;
+    color: var(--text-muted);
+}
+
 .confirm-title {
     font-size: 18px;
     margin-bottom: 8px;
@@ -1243,6 +1431,28 @@ body:not(.rol-admin) #detail-delete {
 }
 
 @media (max-width: 480px) {
+    /* En celular el botón de usuarios queda solo con el icono. */
+    .header-btn-text {
+        display: none;
+    }
+
+    #navbar {
+        gap: 6px;
+    }
+
+    .user-chip {
+        padding: 4px 8px;
+    }
+
+    .user-row {
+        flex-wrap: wrap;
+    }
+
+    .user-actions {
+        width: 100%;
+        justify-content: flex-start;
+    }
+
     #booking-form,
     #day-schedule,
     #scheduled-appointments {

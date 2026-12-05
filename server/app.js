@@ -8,7 +8,11 @@ const { ErrorApp } = require('./errores');
 const { crearServicioReservas } = require('./reservas');
 const { crearServicioAuth, requiereRol, leerCookie, opcionesCookie, COOKIE } = require('./auth');
 
-function crearApp(db) {
+/**
+ * `opciones.certificadoCA`: PEM de la autoridad local; si se da, se sirve en /serena-ca.crt
+ * para instalarlo en los celulares (es público: no lleva clave privada).
+ */
+function crearApp(db, { certificadoCA = null } = {}) {
     const app = express();
     const reservas = crearServicioReservas(db);
     const auth = crearServicioAuth(db);
@@ -52,6 +56,14 @@ function crearApp(db) {
             .set('Cache-Control', 'no-cache')
             .send(`window.SERENA_CONFIG = Object.freeze(${JSON.stringify(publica)});\n`);
     });
+
+    if (certificadoCA) {
+        app.get('/serena-ca.crt', (req, res) => {
+            res.type('application/x-x509-ca-cert')
+                .set('Content-Disposition', 'attachment; filename="serena-ca.crt"')
+                .send(certificadoCA);
+        });
+    }
 
     /* ---------- Sesión ---------- */
 
@@ -105,6 +117,34 @@ function crearApp(db) {
     // Borrar es definitivo: solo la administradora.
     api.delete('/reservas/:id', requiereRol('admin'), (req, res) => {
         reservas.borrar(req.params.id);
+        res.status(204).end();
+    });
+
+    /* ---------- Cuenta propia y usuarios ---------- */
+
+    // Cualquier usuario cambia su propia contraseña dando la actual.
+    api.post('/sesion/clave', (req, res) => {
+        auth.cambiarMiClave(req.usuario.id, req.body || {}, leerCookie(req, COOKIE), req.ip);
+        res.status(204).end();
+    });
+
+    // Gestión de usuarios: solo la administradora.
+    const soloAdmin = requiereRol('admin');
+
+    api.get('/usuarios', soloAdmin, (req, res) => res.json(auth.listarTodos()));
+
+    api.post('/usuarios', soloAdmin, (req, res) => {
+        const { usuario, nombre, rol, clave } = req.body || {};
+        res.status(201).json(auth.crearUsuario({ usuario, nombre, rol, clave }));
+    });
+
+    api.patch('/usuarios/:id', soloAdmin, (req, res) => {
+        const { nombre, rol, activo } = req.body || {};
+        res.json(auth.actualizarUsuario(req.params.id, { nombre, rol, activo }, req.usuario.id));
+    });
+
+    api.post('/usuarios/:id/clave', soloAdmin, (req, res) => {
+        auth.restablecerClave(req.params.id, (req.body || {}).clave, req.usuario.id);
         res.status(204).end();
     });
 

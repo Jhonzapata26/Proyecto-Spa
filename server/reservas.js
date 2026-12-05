@@ -5,7 +5,7 @@
 const crypto = require('node:crypto');
 const { HORAS, MINUTOS_FRANJA, SERVICIOS, PROFESIONALES } = require('./config');
 const { ErrorApp } = require('./errores');
-const { transaccion } = require('./db');
+const { transaccion, cifradorDe } = require('./db');
 
 const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const RE_TELEFONO = /^\d{10}$/;
@@ -55,13 +55,13 @@ const invalido = (mensaje) => new ErrorApp(400, 'DATOS_INVALIDOS', mensaje);
 const noExiste = () => new ErrorApp(404, 'NO_EXISTE', 'La cita ya no existe. Pudo haber sido borrada.');
 const horaOcupada = () => new ErrorApp(409, 'HORA_OCUPADA', 'Ese horario se cruza con otra cita de esta profesional.');
 
-/** Fila de la base de datos -> objeto que usa el navegador. */
-function aReserva(fila) {
+/** Fila de la base de datos -> objeto que usa el navegador (descifra nombre y teléfono). */
+function aReserva(fila, cifrador) {
     if (!fila) return null;
     return {
         id: fila.id,
-        cliente: fila.cliente,
-        telefono: fila.telefono,
+        cliente: cifrador.leerCampo(fila.cliente),
+        telefono: cifrador.leerCampo(fila.telefono),
         servicio: fila.servicio,
         profesional: fila.profesional,
         fecha: fila.fecha,
@@ -106,6 +106,13 @@ function esChoqueUnico(error) {
 }
 
 function crearServicioReservas(db) {
+    const cifrador = cifradorDe(db);
+    const aObjeto = (fila) => aReserva(fila, cifrador);
+    // Nombre y teléfono se guardan cifrados (datos personales de la clienta).
+    const cifrarPersonales = (reserva) => ({
+        ...reserva, cliente: cifrador.campo(reserva.cliente), telefono: cifrador.campo(reserva.telefono),
+    });
+
     const consultas = {
         porId: db.prepare('SELECT * FROM reservas WHERE id = ?'),
         delDia: db.prepare(`
@@ -136,7 +143,7 @@ function crearServicioReservas(db) {
     const ahora = () => new Date().toISOString();
 
     function obtener(id) {
-        const reserva = aReserva(consultas.porId.get(String(id)));
+        const reserva = aObjeto(consultas.porId.get(String(id)));
         if (!reserva) throw noExiste();
         return reserva;
     }
@@ -156,11 +163,11 @@ function crearServicioReservas(db) {
     return {
         delDia(fecha) {
             if (!esFechaValida(fecha)) throw invalido('La fecha no es válida.');
-            return consultas.delDia.all(fecha).map(aReserva);
+            return consultas.delDia.all(fecha).map(aObjeto);
         },
 
         pendientes() {
-            return consultas.pendientes.all().map(aReserva);
+            return consultas.pendientes.all().map(aObjeto);
         },
 
         obtener,
@@ -179,7 +186,7 @@ function crearServicioReservas(db) {
                 return transaccion(db, () => {
                     verificarHoraLibre(reserva);
                     const id = crypto.randomUUID();
-                    consultas.insertar.run({ id, ...reserva, creada_en: ahora(), creada_por: usuarioId });
+                    consultas.insertar.run({ id, ...cifrarPersonales(reserva), creada_en: ahora(), creada_por: usuarioId });
                     return obtener(id);
                 });
             } catch (error) {
@@ -204,7 +211,7 @@ function crearServicioReservas(db) {
                         throw invalido('No se puede reagendar a una hora que ya pasó.');
                     }
                     verificarHoraLibre(reserva, actual.id);
-                    consultas.actualizar.run({ id: actual.id, ...reserva, ahora: ahora() });
+                    consultas.actualizar.run({ id: actual.id, ...cifrarPersonales(reserva), ahora: ahora() });
                     return obtener(actual.id);
                 });
             } catch (error) {
