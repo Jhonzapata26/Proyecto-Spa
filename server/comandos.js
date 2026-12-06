@@ -12,6 +12,7 @@ const ARCHIVOS = {
     respaldar: 'Respaldar ahora',
     restaurar: 'Restaurar respaldo',
     'instalar-certificado': 'Instalar certificado',
+    telegram: 'Configurar Telegram',
 };
 
 /** comando('restaurar') -> "npm run restaurar" o "«Restaurar respaldo.cmd»" (portable). */

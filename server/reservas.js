@@ -246,4 +246,4 @@ function crearServicioReservas(db) {
     };
 }
 
-module.exports = { crearServicioReservas };
+module.exports = { crearServicioReservas, fechaLocal, horaLocal };

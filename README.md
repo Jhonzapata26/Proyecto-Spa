@@ -102,6 +102,23 @@ viajen en claro. En el mismo puerto, lo que llegue por `http://` se redirige a `
 - **Recomendado:** activar BitLocker en el disco de Windows, para que un equipo robado no exponga
   la clave ni las contraseñas.
 
+## Avisos por Telegram (opcional)
+
+Serena envía al Telegram de una persona del equipo la agenda del día (8:00 AM), las citas nuevas,
+reagendadas o canceladas (menos las que hace ella misma) y un recordatorio 15 minutos antes de cada
+una de sus citas. Para activarlo: `npm run telegram` (crear el bot con @BotFather, pegar el token y
+enviarle al bot el código que muestra la consola). El mismo comando envía una prueba o lo desactiva.
+Desde la página, la administradora tiene el botón **🔔 Avisos**: ve si están activos y si hay avisos
+que no se pudieron enviar (el botón muestra un punto rojo), envía una prueba y los pausa o reanuda.
+
+- Necesita internet en el equipo de recepción, solo de salida (no hay que abrir puertos).
+- Cada aviso se guarda cifrado en la base antes de enviarse; sin internet se reintenta
+  (1, 2, 4… hasta 30 minutos) y se descarta cuando ya no sirve (por ejemplo, la cita ya empezó).
+- Los mensajes llevan el nombre de la clienta, no el teléfono. Los chats con bots de Telegram no
+  tienen cifrado de extremo a extremo.
+- El token del bot y el chat se guardan cifrados en la base (tabla `ajustes`).
+- Horas y minutos en `server/config.js`: `HORA_AGENDA_DIARIA`, `MINUTOS_RECORDATORIO`.
+
 ## Pruebas
 
 ```bash
@@ -118,8 +135,9 @@ server/          servidor (Express + SQLite)
   auth.js        usuarios, contraseñas y sesiones
   cifrado.js     clave de cifrado y cifrado AES-256-GCM
   respaldos.js   respaldos cifrados y restauración
+  notificaciones.js  avisos por Telegram (cola con reintentos)
   app.js         rutas de la API
-  scripts/       crear-usuario, cambiar-clave, respaldar y restaurar
+  scripts/       crear-usuario, cambiar-clave, respaldar, restaurar y telegram
   test/          pruebas de la API
 source/          página web (HTML, CSS y JavaScript sin frameworks)
 empaquetado/     versión portable: empaquetar.js, lanzadores .cmd y LEEME.txt

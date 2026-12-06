@@ -3,8 +3,7 @@
    citas de hoy, atendidas, por cerrar y cupos libres que quedan.
    ========================================================= */
 (() => {
-    const { fechaLocal, yaPaso, sumarMinutos, profesionales, escuchar } = Utils;
-    const { MINUTOS_FRANJA } = window.SERENA_CONFIG;
+    const { fechaLocal, yaPaso, cuposLibres, escuchar } = Utils;
 
     const total = document.getElementById('summary-total');
     const atendidas = document.getElementById('summary-done');
@@ -21,21 +20,11 @@
 
         const vencidas = pendientes.filter((r) => yaPaso(r.fecha, r.horaFin)).length;
 
-        // Cupos que aún se pueden agendar hoy: franjas por venir × profesionales sin cita.
-        let cupos = 0;
-        for (const hora of ReservasAPI.HORAS) {
-            if (yaPaso(hoy, hora)) continue;
-            const fin = sumarMinutos(hora, MINUTOS_FRANJA);
-            cupos += profesionales.filter(
-                (p) => !delDia.some((r) => r.profesional === p.valor && r.hora < fin && r.horaFin > hora),
-            ).length;
-        }
-
         total.textContent = delDia.length;
         atendidas.textContent = delDia.filter((r) => r.estado === 'atendida').length;
         porCerrar.textContent = vencidas;
         tarjetaPorCerrar.classList.toggle('summary-card--warning', vencidas > 0);
-        libres.textContent = cupos;
+        libres.textContent = cuposLibres(hoy, delDia); // cupos de 1 h 30 que aún se pueden agendar
     }
 
     escuchar('reservas:cambiaron', pintar);

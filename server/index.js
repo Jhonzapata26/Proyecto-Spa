@@ -14,6 +14,7 @@ const { ErrorClave } = require('./cifrado');
 const { crearApp } = require('./app');
 const { crearServicioAuth } = require('./auth');
 const { programarRespaldos } = require('./respaldos');
+const { crearNotificador } = require('./notificaciones');
 
 let db;
 try {
@@ -49,7 +50,9 @@ if (HTTPS) {
     }
 }
 
-const app = crearApp(db, { certificadoCA: tls ? tls.ca : null });
+const notificador = crearNotificador(db);
+const app = crearApp(db, { certificadoCA: tls ? tls.ca : null, notificador });
+let detenerAvisos = () => {};
 const detenerRespaldos = programarRespaldos(db);
 
 if (!crearServicioAuth(db).hayUsuarios()) {
@@ -80,6 +83,15 @@ servidor.listen(config.PUERTO, config.HOST, () => {
     } else if (!['127.0.0.1', 'localhost', '::1'].includes(config.HOST)) {
         console.warn('   ⚠️  HTTPS desactivado (HTTPS=0): las contraseñas viajan sin cifrar por la red.');
     }
+    // Los avisos arrancan solo si este es el servidor que quedó encendido (no uno repetido).
+    const avisos = notificador.estado();
+    if (avisos.configurado) {
+        const para = avisos.destinatarios.map((d) => d.nombre).join(', ');
+        console.log(avisos.pausado
+            ? '   📨 Avisos por Telegram en pausa (se reanudan desde la página, botón Avisos).'
+            : `   📨 Avisos por Telegram activos para ${para}.`);
+    }
+    detenerAvisos = notificador.programar();
     if (ABRIR_NAVEGADOR) {
         console.log('   No cierres esta ventana mientras uses Serena: al cerrarla se apaga el sistema.');
         abrirNavegador();
@@ -114,6 +126,7 @@ servidor.on('error', (error) => {
 // Cerrar ordenadamente (Ctrl+C) para dejar la base de datos consistente.
 function apagar() {
     detenerRespaldos();
+    detenerAvisos();
     servidor.close(() => {
         db.close();
         process.exit(0);

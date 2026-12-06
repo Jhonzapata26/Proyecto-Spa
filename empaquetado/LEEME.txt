@@ -2,7 +2,7 @@ SERENA - Sistema de agendamiento (versión portable para Windows)
 ================================================================
 
 No necesita instalar nada: esta carpeta trae todo lo necesario.
-Funciona sin internet. Requiere Windows 10 u 11 de 64 bits.
+Funciona sin internet (solo los avisos por Telegram la necesitan). Requiere Windows 10 u 11 de 64 bits.
 
 
 CÓMO EMPEZAR
@@ -44,6 +44,20 @@ Si nadie puede ingresar (por ejemplo, se olvidó la contraseña de la administra
 "Cambiar clave.cmd".
 
 
+AVISOS POR TELEGRAM (OPCIONAL)
+------------------------------
+Serena puede enviar al Telegram de una persona del equipo:
+- la agenda del día a las 8:00 AM,
+- las citas nuevas, reagendadas o canceladas,
+- un recordatorio 15 minutos antes de cada una de sus citas.
+Para activarlo abre "Configurar Telegram.cmd" y sigue los pasos (crear el bot con
+@BotFather y enviarle un código). Ahí mismo se envía un mensaje de prueba o se desactiva.
+Desde la página, el botón "Avisos" (solo administradora) muestra si están funcionando
+(un punto rojo si hay avisos sin enviar), envía una prueba y los pausa o reanuda.
+Necesita internet en este equipo; si se cae, los avisos se envían cuando vuelva.
+Los mensajes llevan el nombre de la clienta (no el teléfono).
+
+
 DATOS, CLAVE Y RESPALDOS  (IMPORTANTE)
 --------------------------------------
 - Las citas se guardan en la carpeta "datos" (dentro de esta carpeta).
@@ -78,5 +92,6 @@ Crear usuario.cmd        crea un usuario desde la consola
 Cambiar clave.cmd        cambia la contraseña de cualquier usuario
 Respaldar ahora.cmd      hace un respaldo en este momento
 Restaurar respaldo.cmd   recupera los datos desde un respaldo
+Configurar Telegram.cmd  activa, prueba o desactiva los avisos por Telegram
 datos\                   base de datos y respaldos (se crea al iniciar)
 app\                     el programa (no modificar)

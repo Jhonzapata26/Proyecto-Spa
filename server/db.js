@@ -71,6 +71,26 @@ const MIGRACIONES = [
             actualizar.run(cifrador.campo(fila.cliente), cifrador.campo(fila.telefono), fila.id);
         }
     },
+    // 4: cola de avisos por Telegram. Cada aviso se guarda antes de enviarse (un corte de internet
+    // o de luz no lo pierde). `texto` va cifrado: lleva el nombre de la clienta.
+    // `clave` evita repetir la agenda diaria o un recordatorio; los tiempos en milisegundos (Date.now()).
+    `
+    CREATE TABLE notificaciones (
+        id               INTEGER PRIMARY KEY,
+        clave            TEXT UNIQUE,
+        chat_id          TEXT NOT NULL,
+        texto            TEXT NOT NULL,
+        estado           TEXT NOT NULL DEFAULT 'pendiente'
+                         CHECK (estado IN ('pendiente', 'enviada', 'vencida')),
+        creada_en        INTEGER NOT NULL,
+        vence_en         INTEGER NOT NULL,
+        proximo_intento  INTEGER NOT NULL,
+        intentos         INTEGER NOT NULL DEFAULT 0,
+        enviada_en       INTEGER,
+        error            TEXT
+    );
+    CREATE INDEX notificaciones_por_enviar ON notificaciones (estado, proximo_intento);
+    `,
 ];
 
 const TEXTO_PRUEBA = 'serena';

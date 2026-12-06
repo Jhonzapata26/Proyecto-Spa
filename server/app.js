@@ -7,15 +7,26 @@ const config = require('./config');
 const { ErrorApp } = require('./errores');
 const { crearServicioReservas } = require('./reservas');
 const { crearServicioAuth, requiereRol, leerCookie, opcionesCookie, COOKIE } = require('./auth');
+const { crearNotificador, ErrorTelegram } = require('./notificaciones');
 
 /**
  * `opciones.certificadoCA`: PEM de la autoridad local; si se da, se sirve en /serena-ca.crt
  * para instalarlo en los celulares (es público: no lleva clave privada).
+ * `opciones.notificador`: avisos por Telegram (por defecto, uno que solo encola si está configurado).
  */
-function crearApp(db, { certificadoCA = null } = {}) {
+function crearApp(db, { certificadoCA = null, notificador = crearNotificador(db) } = {}) {
     const app = express();
     const reservas = crearServicioReservas(db);
     const auth = crearServicioAuth(db);
+
+    // La cita ya quedó guardada: un problema con el aviso no debe convertirse en un error para quien agenda.
+    const avisar = (fn) => {
+        try {
+            fn();
+        } catch (error) {
+            console.error(`⚠️  No se pudo preparar el aviso por Telegram: ${error.message}`);
+        }
+    };
 
     app.disable('x-powered-by');
 
@@ -49,6 +60,7 @@ function crearApp(db, { certificadoCA = null } = {}) {
         const publica = {
             HORAS: config.HORAS,
             MINUTOS_FRANJA: config.MINUTOS_FRANJA,
+            MINUTOS_CUPO: config.MINUTOS_CUPO,
             SERVICIOS: config.SERVICIOS,
             PROFESIONALES: config.PROFESIONALES,
         };
@@ -105,12 +117,23 @@ function crearApp(db, { certificadoCA = null } = {}) {
     api.get('/reservas/:id', (req, res) => res.json(reservas.obtener(req.params.id)));
 
     api.post('/reservas', (req, res) => {
-        res.status(201).json(reservas.crear(req.body || {}, req.usuario.id));
+        const nueva = reservas.crear(req.body || {}, req.usuario.id);
+        avisar(() => notificador.citaCreada(nueva, req.usuario));
+        res.status(201).json(nueva);
     });
 
-    api.patch('/reservas/:id', (req, res) => res.json(reservas.actualizar(req.params.id, req.body || {})));
+    api.patch('/reservas/:id', (req, res) => {
+        const antes = reservas.obtener(req.params.id);
+        const despues = reservas.actualizar(req.params.id, req.body || {});
+        avisar(() => notificador.citaActualizada(antes, despues, req.usuario));
+        res.json(despues);
+    });
 
-    api.post('/reservas/:id/cancelar', (req, res) => res.json(reservas.cancelar(req.params.id)));
+    api.post('/reservas/:id/cancelar', (req, res) => {
+        const cancelada = reservas.cancelar(req.params.id);
+        avisar(() => notificador.citaCancelada(cancelada, req.usuario));
+        res.json(cancelada);
+    });
 
     api.post('/reservas/:id/atender', (req, res) => res.json(reservas.marcarAtendida(req.params.id)));
 
@@ -130,6 +153,34 @@ function crearApp(db, { certificadoCA = null } = {}) {
 
     // Gestión de usuarios: solo la administradora.
     const soloAdmin = requiereRol('admin');
+
+    /* ---------- Avisos por Telegram (solo administradora) ---------- */
+    // Vincular el bot (token y chat) se hace en la consola del servidor: aquí solo estado, prueba y pausa.
+
+    api.get('/avisos', soloAdmin, (req, res) => res.json(notificador.estado()));
+
+    api.patch('/avisos', soloAdmin, (req, res) => {
+        const { pausado } = req.body || {};
+        if (typeof pausado !== 'boolean') throw new ErrorApp(400, 'DATOS_INVALIDOS', 'Indica si los avisos quedan en pausa.');
+        if (!notificador.estado().configurado) {
+            throw new ErrorApp(409, 'AVISOS_SIN_CONFIGURAR', 'Los avisos por Telegram todavía no están configurados.');
+        }
+        notificador.pausar(pausado);
+        res.json(notificador.estado());
+    });
+
+    api.post('/avisos/prueba', soloAdmin, async (req, res) => {
+        if (!notificador.estado().configurado) {
+            throw new ErrorApp(409, 'AVISOS_SIN_CONFIGURAR', 'Los avisos por Telegram todavía no están configurados.');
+        }
+        try {
+            await notificador.enviarPrueba();
+        } catch (error) {
+            if (!(error instanceof ErrorTelegram)) throw error;
+            throw new ErrorApp(502, 'TELEGRAM', `Telegram no recibió el mensaje: ${error.message}.`);
+        }
+        res.status(204).end();
+    });
 
     api.get('/usuarios', soloAdmin, (req, res) => res.json(auth.listarTodos()));
 

@@ -23,6 +23,7 @@
                 <span class="user-role" id="user-role"></span>
             </button>
             <!-- Solo para la administradora (js/app.js lo muestra según el rol) -->
+            <button type="button" class="logout-btn avisos-btn" id="avisos-btn" title="Avisos por Telegram" hidden>🔔<span class="header-btn-text"> Avisos</span><span class="alert-dot" id="avisos-dot" hidden></span></button>
             <button type="button" class="logout-btn" id="users-btn" title="Usuarios" hidden>👥<span class="header-btn-text"> Usuarios</span></button>
             <button type="button" class="logout-btn" id="logout-btn" hidden>Salir</button>
         </nav>
@@ -249,6 +250,28 @@
         </div>
     </dialog>
 
+    <!-- Avisos por Telegram, solo administradora (js/avisos.js) -->
+    <dialog id="avisos-dialog" class="dialog dialog--small" aria-labelledby="avisos-title">
+        <div class="dialog-body">
+            <div class="section-header">
+                <div class="icon">🔔</div>
+                <div class="section-title">
+                    <h2 id="avisos-title">Avisos por Telegram</h2>
+                    <span class="section-date">Lo que te llega al celular</span>
+                </div>
+                <span class="status-badge" id="avisos-status"></span>
+                <button type="button" class="dialog-close" id="avisos-close" aria-label="Cerrar">✕</button>
+            </div>
+            <p class="avisos-problema" id="avisos-problem" role="alert" hidden></p>
+            <dl class="detail-list" id="avisos-data"></dl>
+            <p class="detail-note" id="avisos-note" hidden></p>
+            <div class="dialog-actions" id="avisos-actions">
+                <button type="button" class="btn" id="avisos-pause">⏸ Pausar avisos</button>
+                <button type="button" class="btn btn--primary" id="avisos-test">Enviar prueba</button>
+            </div>
+        </div>
+    </dialog>
+
     <!-- Gestión de usuarios, solo administradora (js/usuarios.js) -->
     <dialog id="users-dialog" class="dialog" aria-labelledby="users-title">
         <div class="dialog-body">
@@ -343,6 +366,7 @@
     <script src="js/resumen.js"></script>
     <script src="js/detalle.js"></script>
     <script src="js/usuarios.js"></script>
+    <script src="js/avisos.js"></script>
     <script src="js/app.js"></script>
 </body>
 </html>

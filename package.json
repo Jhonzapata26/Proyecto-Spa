@@ -11,6 +11,7 @@
     "respaldar": "node --disable-warning=ExperimentalWarning server/scripts/respaldar.js",
     "restaurar": "node --disable-warning=ExperimentalWarning server/scripts/restaurar.js",
     "instalar-certificado": "node --disable-warning=ExperimentalWarning server/scripts/instalar-certificado.js",
+    "telegram": "node --disable-warning=ExperimentalWarning server/scripts/telegram.js",
     "empaquetar": "node empaquetado/empaquetar.js",
     "test": "node --disable-warning=ExperimentalWarning --test \"server/test/**/*.test.js\""
   },

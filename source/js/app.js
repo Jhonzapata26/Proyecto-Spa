@@ -19,6 +19,7 @@
             document.getElementById('user-chip').hidden = false;
             document.getElementById('logout-btn').hidden = false;
             document.getElementById('users-btn').hidden = usuario.rol !== 'admin';
+            document.getElementById('avisos-btn').hidden = usuario.rol !== 'admin';
             // El CSS usa esta clase para mostrar u ocultar acciones según el rol.
             document.body.classList.add(`rol-${usuario.rol}`);
             emitir('sesion:lista', usuario);

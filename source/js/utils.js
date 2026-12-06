@@ -139,6 +139,31 @@ const Utils = (() => {
         return fines;
     }
 
+    /**
+     * Cupos libres de un día: por cada profesional, los tramos seguidos de franjas libres
+     * y por venir (sin cruzar el almuerzo) dan un cupo por cada MINUTOS_CUPO completos.
+     * `reservas`: las citas del día (sin canceladas).
+     */
+    function cuposLibres(fecha, reservas) {
+        const { MINUTOS_CUPO } = window.SERENA_CONFIG;
+        const porCupo = MINUTOS_CUPO / MINUTOS_FRANJA;
+        let cupos = 0;
+        for (const p of profesionales) {
+            const suyas = reservas.filter((r) => r.profesional === p.valor);
+            let seguidas = 0;
+            HORAS.forEach((hora, i) => {
+                const continua = i > 0 && aMinutos(hora) === aMinutos(HORAS[i - 1]) + MINUTOS_FRANJA;
+                if (!continua) { cupos += Math.floor(seguidas / porCupo); seguidas = 0; }
+                const fin = sumarMinutos(hora, MINUTOS_FRANJA);
+                const libre = !yaPaso(fecha, hora) && !seCruza(suyas, hora, fin);
+                if (libre) seguidas++;
+                else { cupos += Math.floor(seguidas / porCupo); seguidas = 0; }
+            });
+            cupos += Math.floor(seguidas / porCupo);
+        }
+        return cupos;
+    }
+
     /** ¿Alguna cita de `ocupadas` ({ hora, horaFin }) se cruza con [inicio, fin)? */
     const seCruza = (ocupadas, inicio, fin) => ocupadas.some((o) => o.hora < fin && o.horaFin > inicio);
 
@@ -267,7 +292,7 @@ const Utils = (() => {
 
     return {
         fechaLocal, sumarDias, formatoHora, formatoRango, formatoFechaLarga, partesFecha, yaPaso,
-        sumarMinutos, profesionales,
+        sumarMinutos, profesionales, cuposLibres,
         nombreServicio: (valor) => nombre(servicios, valor),
         nombreProfesional: (valor) => nombre(profesionales, valor),
         selectorHoras, confirmar, mostrarAviso, emitir, escuchar, el,

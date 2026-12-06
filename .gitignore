@@ -25,3 +25,6 @@ Thumbs.db
 desktop.ini
 .DS_Store
 .vscode/
+
+# Notas locales para el asistente (no se entregan ni se suben)
+CLAUDE.md

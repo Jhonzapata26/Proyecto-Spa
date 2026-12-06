@@ -81,5 +81,10 @@ const ReservasAPI = (() => {
         crearUsuario: (datos) => pedir('POST', '/usuarios', datos),
         actualizarUsuario: (usuarioId, cambios) => pedir('PATCH', `/usuarios/${id(usuarioId)}`, cambios),
         restablecerClave: (usuarioId, clave) => pedir('POST', `/usuarios/${id(usuarioId)}/clave`, { clave }),
+
+        /* Avisos por Telegram (solo administradora) */
+        estadoAvisos: () => pedir('GET', '/avisos'),
+        pausarAvisos: (pausado) => pedir('PATCH', '/avisos', { pausado }),
+        probarAvisos: () => pedir('POST', '/avisos/prueba'),
     };
 })();

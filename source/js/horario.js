@@ -6,7 +6,7 @@
 (() => {
     const {
         fechaLocal, sumarDias, formatoHora, formatoRango, formatoFechaLarga, yaPaso,
-        sumarMinutos, profesionales, nombreServicio, emitir, escuchar, el,
+        sumarMinutos, profesionales, cuposLibres, nombreServicio, emitir, escuchar, el,
     } = Utils;
     const { MINUTOS_FRANJA } = window.SERENA_CONFIG;
 
@@ -120,7 +120,6 @@
         });
 
         // Una columna por profesional: citas (ocupan varias filas), cupos libres y franjas pasadas.
-        let cuposLibres = 0;
         profesionales.forEach((profesional, p) => {
             const columna = p + 2;
             const suyas = reservas.filter((r) => r.profesional === profesional.valor);
@@ -139,13 +138,13 @@
                     nodos.push(ubicar(el('div', 'time-block-past', '—'), fila, columna));
                 } else {
                     nodos.push(ubicar(bloqueLibre(fecha, hora, profesional), fila, columna));
-                    cuposLibres++;
                 }
             }
         });
 
         lista.replaceChildren(...nodos);
-        contador.textContent = cuposLibres === 1 ? '1 cupo libre' : `${cuposLibres} cupos libres`;
+        const cupos = cuposLibres(fecha, reservas);
+        contador.textContent = cupos === 1 ? '1 cupo libre' : `${cupos} cupos libres`;
 
         if (ubicarAlPintar) {
             ubicarAlPintar = false;

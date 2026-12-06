@@ -8,6 +8,8 @@ const path = require('node:path');
 
 // Duración de cada franja del horario, en minutos.
 const MINUTOS_FRANJA = 30;
+// Duración de un cupo (lo que dura una cita típica), en minutos: para contar cupos libres.
+const MINUTOS_CUPO = 90;
 
 /** Franjas cada `minutos` desde `inicio` hasta `fin` (incluido), como "HH:MM". */
 function franjas(inicio, fin, minutos = MINUTOS_FRANJA) {
@@ -31,6 +33,7 @@ function usaHttps({ HOST, HTTPS }) {
 module.exports = {
     usaHttps,
     MINUTOS_FRANJA,
+    MINUTOS_CUPO,
     // Horas de inicio posibles, cada media hora: 9:00 AM a 6:00 PM, sin 12:00 ni 12:30 (almuerzo).
     // Una cita termina al final de una franja (máximo 6:30 PM) y no puede cruzar el almuerzo.
     HORAS: [...franjas('09:00', '11:30'), ...franjas('13:00', '18:00')],
@@ -70,6 +73,13 @@ module.exports = {
     CARPETA_RESPALDOS: process.env.RUTA_RESPALDOS || path.join(__dirname, '..', 'data', 'respaldos'),
     RESPALDO_CADA_HORAS: 4,
     RESPALDOS_A_CONSERVAR: 90,
+
+    // Avisos por Telegram (se activan con `npm run telegram`; el token y el chat se guardan cifrados en la BD).
+    // Agenda del día a esta hora, recordatorio estos minutos antes de cada cita de la profesional vinculada.
+    HORA_AGENDA_DIARIA: '08:00',
+    MINUTOS_RECORDATORIO: 15,
+    // Cada cuánto se revisa la cola de avisos y se reintenta si no hubo internet.
+    REVISAR_AVISOS_SEGUNDOS: 60,
 
     // Sesiones e intentos de ingreso
     DURACION_SESION_HORAS: 12,
